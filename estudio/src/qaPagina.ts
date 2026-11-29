@@ -1,0 +1,85 @@
+// La página de la pestaña de QA, en el navegador (pd_pestana_qa; nmwplyqprtit, nmwpnvo38tit): «Tomar fotonota» congela la
+// vista, deja rayarla en rojo mientras se graba lo que se dice (capturaQa.ts › fotonota) y manda al Buzón del proyecto
+// el audio con sus fotos, ligado al paso que abrió la pestaña y a la página. Solo voz: la fotonota no lleva texto.
+// Y «Auto-run» (pd_auto_qa): empieza la corrida del paso, pregunta cómo va y lo pinta en su panel (autoPanel.ts).
+import { fotonota, congelarVista } from './capturaQa';
+import { enDatos } from './grabadora';
+import { ponerIdioma, t as tx } from './textos';
+import { esIdioma } from '../../src/director/idioma';
+import type { AccionQa } from '../../src/director/autoQa';
+import type { VistaDeAuto } from '../servidor/autoRun';
+import { corridaAuto, fraseAuto, panelAuto } from './autoPanel';
+import { RUTA_AUTO, RUTA_NOTA_QA, TIPO_FOTONOTA } from './qa';
+
+const datos = JSON.parse(document.getElementById('qa-datos')?.textContent ?? '{}') as { proyecto: string; mision: string; paso: number; pasoTexto: string; auto?: AccionQa[] };
+const idioma = document.documentElement.lang;
+if (esIdioma(idioma)) ponerIdioma(idioma);
+
+const director = document.querySelector<HTMLElement>('[data-qa-director]')!;
+const estado = director.querySelector<HTMLElement>('[data-qa-estado]')!;
+const marco = document.querySelector<HTMLIFrameElement>('[data-qa-marco]');
+
+/** La página de la aplicación donde está la persona (la del marco, si se deja leer). */
+function pagina() {
+  try {
+    return marco?.contentWindow?.location.href ?? location.href;
+  } catch {
+    return marco?.src ?? location.href;
+  }
+}
+
+director.querySelector('[data-qa-captura]')?.addEventListener('click', async () => {
+  estado.textContent = '';
+  const donde = pagina();
+  // La ventana entera, con el contorno del teléfono o la tableta, y la nota dice cuál era (nmwppyi02tit); sin la línea del aviso
+  const dispositivo = document.documentElement.getAttribute('data-qa-dispositivo') ?? 'escritorio';
+  const aviso = document.querySelector<HTMLElement>('[data-qa-aviso]');
+  const vista = await congelarVista(aviso ? [director, aviso] : [director]);
+  if (!vista) return void (estado.textContent = tx('qa.capturaNo'));
+  director.hidden = true;
+  const mandada = await fotonota(vista, async ({ audio, fotos }) => {
+    const adjuntos = await Promise.all(fotos.map(async (f) => ({ nombre: f.name, datos: await enDatos(f) })));
+    const res = await fetch(RUTA_NOTA_QA, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ proyecto: datos.proyecto, mision: datos.mision, paso: datos.paso, pagina: donde, dispositivo, texto: '', tipoNota: TIPO_FOTONOTA, audio, adjuntos }),
+    }).catch(() => null);
+    return !!res?.ok;
+  });
+  director.hidden = false;
+  if (mandada) estado.textContent = tx('qa.enviada');
+});
+
+const panel = document.querySelector<HTMLElement>('[data-qa-auto-panel]');
+if (datos.auto && panel) {
+  const acciones = datos.auto;
+  const contenido = panel.querySelector<HTMLElement>('[data-qa-auto-contenido]')!;
+  const deCual = new URLSearchParams({ proyecto: datos.proyecto, mision: datos.mision, paso: String(datos.paso) });
+  const pedir = async (init?: RequestInit) => {
+    const res = await fetch(init ? RUTA_AUTO : `${RUTA_AUTO}?${deCual}`, init).catch(() => null);
+    const j = await res?.json().catch(() => null);
+    return res?.ok && j ? (j as { vista: VistaDeAuto | null }) : { error: String(j?.error ?? tx('qa.auto.sinRespuesta')) };
+  };
+  let pintado = '';
+  const poner = (html: string) => {
+    if (pintado !== html) contenido.innerHTML = pintado = html;
+  };
+  const corrida = corridaAuto({
+    comoVa: () => pedir(),
+    // Solo cuál paso: el guion lo toma el servidor del plan
+    empezar: () => pedir({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ proyecto: datos.proyecto, mision: datos.mision, paso: datos.paso }) }),
+    pintar: (v) => poner(panelAuto(v, acciones)),
+    decir: (frase, falla) => poner(fraseAuto(frase, falla)),
+    aLaVista: () => !panel.hidden,
+    mostrar: () => (panel.hidden = false),
+    pausa: (ms) => new Promise((ok) => setTimeout(ok, ms)),
+  });
+  director.querySelector('[data-qa-auto]')?.addEventListener('click', () => void corrida.oprimir());
+  panel.querySelector('[data-qa-auto-cerrar]')?.addEventListener('click', () => (panel.hidden = true));
+  contenido.addEventListener('click', (e) => {
+    const x = e.target as HTMLElement;
+    if (x.closest('[data-qa-auto-otra]')) void corrida.correr();
+    else if (x instanceof HTMLImageElement) x.classList.toggle('grande');
+  });
+  void corrida.alCargar();
+}

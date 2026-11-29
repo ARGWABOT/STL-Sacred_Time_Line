@@ -1,0 +1,96 @@
+// «Auto-run» en el servidor (pd_auto_qa, trozo 4): los candados, uno a la vez, y una corrida de verdad contra una página pequeña
+// de este computador, que entra por su puerta. La del navegador se salta donde no hay Edge ni Chrome.
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { navegadorDeAqui } from '../../tools/director/reproducirQa.ts';
+import { AutoRun } from './autoRun.ts';
+
+const navegador = navegadorDeAqui();
+const carpeta = mkdtempSync(join(tmpdir(), 'stl-auto-servidor-'));
+const de = { proyecto: 'tienda', mision: 't_a', paso: 0 };
+const auto = [{ hace: 'esperar', ve: 'Hello manager', segundos: 5 }, { hace: 'clic', en: { que: 'boton', nombre: 'Save' } }, { hace: 'esperar', ve: 'Saved', segundos: 5 }, { hace: 'captura', espera: 'The order is saved.' }];
+let app: Server;
+let atajo = { url: '', rol: 'gerente', como: 'the manager' };
+const visitas: string[] = [];
+
+beforeAll(async () => {
+  app = createServer((req, res) => {
+    visitas.push(req.url ?? '');
+    const u = new URL(req.url ?? '/', 'http://x');
+    if (u.pathname === '/__stl/puerta') return void (u.searchParams.get('rol') === 'nadie' ? res.writeHead(404).end('no') : res.writeHead(302, { Location: u.searchParams.get('ir') ?? '/', 'Set-Cookie': 'quien=manager; Path=/' }).end());
+    if (u.pathname === '/__stl/puerta/salir') return void res.end('fuera');
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.end(`<body><p id="p">Hello ${/quien=(\w+)/.exec(req.headers.cookie ?? '')?.[1] ?? 'nobody'}</p><button onclick="document.getElementById('p').textContent = 'Saved'">Save</button></body>`);
+  });
+  await new Promise<void>((ok) => app.listen(0, '127.0.0.1', () => ok()));
+  atajo = { ...atajo, url: `http://127.0.0.1:${(app.address() as AddressInfo).port}/pedidos` };
+});
+afterAll(() => {
+  app.close();
+  rmSync(carpeta, { recursive: true, force: true });
+});
+
+const base = () => ({ de, auto: auto as unknown, atajo: atajo as unknown, direccion: '127.0.0.1' as string | undefined, interruptor: true, carpeta, navegador });
+const terminada = async (a: AutoRun) => {
+  for (let i = 0; i < 400; i++) {
+    const v = a.vista(de, '::1');
+    if (v && v !== 'deAfuera' && !v.corriendo) return v;
+    await new Promise((ok) => setTimeout(ok, 100));
+  }
+  throw new Error('no terminó');
+};
+
+describe('los candados de «Auto-run»', () => {
+  it('una petición de afuera, un paso sin atajo o sin guion que valga, o la puerta apagada, no corren', () => {
+    const a = new AutoRun();
+    expect(a.empezar({ ...base(), direccion: '192.168.1.20' })).toBe('deAfuera');
+    expect(a.empezar({ ...base(), atajo: undefined })).toBe('sinAtajo');
+    expect(a.empezar({ ...base(), atajo: { ...atajo, url: 'https://tienda.example.com/' } })).toBe('noLocal');
+    expect(a.empezar({ ...base(), interruptor: false })).toBe('sinInterruptor');
+    for (const malo of [undefined, [], [{ hace: 'evaluar', texto: 'x' }], auto.slice(0, 2)]) expect(a.empezar({ ...base(), auto: malo })).toBe('sinGuion');
+    expect(a.vista(de, '127.0.0.1')).toBeNull();
+    expect(a.vista(de, '192.168.1.20')).toBe('deAfuera');
+  });
+
+  it('sin navegador lo dice, y deja correr otro', async () => {
+    const a = new AutoRun();
+    expect(a.empezar({ ...base(), navegador: null })).toBeNull();
+    expect((await terminada(a)).resultado).toMatchObject({ ok: false, falla: { accion: 0, codigo: 'sinNavegador' } });
+    expect(a.empezar({ ...base(), navegador: null })).toBeNull();
+    await terminada(a);
+  });
+
+  it('la ruta toma el guion y el atajo del plan, de una misión abierta de quien la tiene, y pasa los candados', () => {
+    const api = readFileSync(new URL('./api.ts', import.meta.url), 'utf-8');
+    const ruta = api.slice(api.indexOf("if (ruta === '/auto'"), api.indexOf("if (ruta === '/qa/nota'"));
+    for (const x of ['leerPlan(id)', 'misionesAbiertas(', 'req.socket.remoteAddress', 'INTERRUPTOR_PUERTA', 'yo.rol', 'p.auto', 'p.atajo']) expect(ruta, x).toContain(x);
+    expect(ruta).not.toMatch(/cuerpo\.(auto|guion|atajo|url)/);
+  });
+});
+
+describe.skipIf(!navegador)('una corrida de verdad', () => {
+  it('entra por la puerta, dice en cuál acción va con la página, deja las capturas, no deja correr otro a la vez y cierra la sesión', async () => {
+    const a = new AutoRun();
+    expect(a.empezar(base())).toBeNull();
+    expect(a.empezar({ ...base(), de: { ...de, paso: 1 } })).toBe('ocupado');
+    expect(a.vista(de, '127.0.0.1')).toMatchObject({ corriendo: true, total: 4, resultado: null });
+    expect(a.vista({ ...de, paso: 1 }, '127.0.0.1')).toBeNull();
+    const v = await terminada(a);
+    expect(v.resultado?.falla).toBeUndefined();
+    expect(v).toMatchObject({ corriendo: false, accion: 4, resultado: { ok: true, capturas: [{ accion: 4, espera: 'The order is saved.' }] } });
+    expect(Buffer.from(v.foto ?? '', 'base64').subarray(0, 2).toString('hex')).toBe('ffd8');
+    expect(Buffer.from(v.resultado!.capturas[0].imagen, 'base64').subarray(1, 4).toString()).toBe('PNG');
+    expect(visitas.find((x) => x.startsWith('/__stl/puerta?'))).toContain('rol=gerente');
+    expect(visitas).toContain('/__stl/puerta/salir');
+  }, 60_000);
+
+  it('una puerta que no abre la sesión lo dice, sin correr el guion', async () => {
+    const a = new AutoRun();
+    expect(a.empezar({ ...base(), atajo: { ...atajo, rol: 'nadie' } })).toBeNull();
+    expect((await terminada(a)).resultado).toMatchObject({ ok: false, capturas: [], falla: { accion: 0, codigo: 'puertaNoAbre' } });
+  }, 60_000);
+});
