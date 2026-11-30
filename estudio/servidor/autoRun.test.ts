@@ -57,6 +57,20 @@ describe('los candados de «Auto-run»', () => {
     expect(a.vista(de, '192.168.1.20')).toBe('deAfuera');
   });
 
+  it('en una página publicada no pide la puerta, y sigue pidiendo este computador y un guion que valga (nmx3lzlirtit)', async () => {
+    const a = new AutoRun();
+    const pagina = { url: 'https://ana.example.org/tesis/', base: 'https://ana.example.org/tesis/' };
+    const x = { ...base(), atajo: undefined, pagina, interruptor: false, navegador: null, auto: auto.slice(1) as unknown };
+    expect(a.empezar({ ...x, direccion: '192.168.1.20' })).toBe('deAfuera');
+    expect(a.empezar({ ...x, auto: [{ hace: 'escribir', en: { que: 'campo', nombre: 'Name' }, texto: 'x' }, auto[3]] })).toBe('sinGuion');
+    expect(a.empezar({ ...x, pagina: { ...pagina, url: 'https://otra.example.org/' } })).toBe('sinGuion');
+    // Con un atajo, los candados del atajo, aunque llegue una página
+    expect(a.empezar({ ...x, atajo })).toBe('sinInterruptor');
+    expect(a.empezar(x)).toBeNull();
+    expect((await terminada(a)).resultado).toMatchObject({ ok: false, falla: { codigo: 'sinNavegador' } });
+    expect(readFileSync(new URL('./api.ts', import.meta.url), 'utf-8')).toContain('pagina: paginaDelGuion(p, plan.paginasPublicadas)');
+  });
+
   it('sin navegador lo dice, y deja correr otro', async () => {
     const a = new AutoRun();
     expect(a.empezar({ ...base(), navegador: null })).toBeNull();

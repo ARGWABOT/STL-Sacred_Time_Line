@@ -437,7 +437,7 @@ describe('«Auto-run» en la pestaña de QA (pd_auto_qa, trozo 4)', () => {
 
   it('el servidor lo da solo con un guion que valga, y la página nombra solo el proyecto, la misión y el paso', () => {
     const api = readFileSync(new URL('../servidor/api.ts', import.meta.url), 'utf8');
-    expect(api).toContain('p.auto && !problemaDelGuion(p.auto, p.atajo) ? { auto: p.auto } : {}');
+    expect(api).toContain('p.auto && !problemaDelGuion(p.auto, p.atajo, paginaDelGuion(p, planQa.paginasPublicadas)) ? { auto: p.auto } : {}');
     const pagina = readFileSync(new URL('./qaPagina.ts', import.meta.url), 'utf8');
     expect(pagina).toContain('body: JSON.stringify({ proyecto: datos.proyecto, mision: datos.mision, paso: datos.paso })');
     expect(RUTA_AUTO).toBe('/__estudio/director/auto');

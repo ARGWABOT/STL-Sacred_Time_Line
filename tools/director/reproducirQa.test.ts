@@ -80,6 +80,24 @@ describe('lo que no llega a abrir el navegador', () => {
   });
 });
 
+describe('en una página publicada, sin puerta (nmx3lzlirtit)', () => {
+  it('lo que escribe o sale de ella no abre el navegador; y dibuja con WebGL por procesador', async () => {
+    const pagina = { url: 'https://ana.example.org/tesis/', base: 'https://ana.example.org/tesis/' };
+    const nada = { pagina, carpeta, navegador: 'no-existe' };
+    for (const mala of [{ hace: 'escribir', en: { que: 'campo', nombre: 'Name' }, texto: 'x' }, { hace: 'ir', ruta: '/otra' }]) expect((await reproducirGuion({ ...nada, guion: [mala, fin] })).falla?.codigo).toBe('guionInvalido');
+    expect((await reproducirGuion({ ...nada, pagina: { ...pagina, url: 'https://otra.example.org/' }, guion: [fin] })).falla?.codigo).toBe('guionInvalido');
+    expect((await reproducirGuion({ ...nada, guion: [fin] })).falla?.codigo).toBe('navegadorNoArranca');
+    const codigo = readFileSync(new URL('./reproducirQa.ts', import.meta.url), 'utf8');
+    for (const x of ['publicada ? WEBGL_POR_PROCESADOR : SIN_GPU', 'if (o.conPuerta && !publicada)', 'publicada ? esPaginaPublicada(url, [publicada.base])']) expect(codigo).toContain(x);
+  });
+
+  it.skipIf(!navegador)('salir de su ruta, aunque sea al mismo sitio, se corta antes de pedirlo', async () => {
+    // Sin internet en la prueba: el candado mira la dirección antes de pedirla, y la primera ya no abre
+    const r = await reproducirGuion({ guion: [fin], pagina: { url: 'https://localhost:1/tesis/', base: 'https://localhost:1/tesis/' }, carpeta: join(carpeta, 'pub') });
+    expect(r).toMatchObject({ ok: false, falla: { accion: 1, codigo: 'noAbre' } });
+  }, 60_000);
+});
+
 describe.skipIf(!navegador)('reproducido en el navegador de este computador', () => {
   it('va, espera y captura; deja cada captura con lo que se espera ver, y cierra el navegador', async () => {
     let perfil = '';

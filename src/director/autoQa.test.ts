@@ -1,6 +1,7 @@
 // El guion de «Auto-run» (pd_auto_qa): solo con su atajo a este computador, la lista cerrada de acciones y nada de código.
 import { describe, expect, it } from 'vitest';
 import { esCampoSecreto, FallaDelGuion, fallaDe, problemaDelGuion, type AccionQa } from './autoQa.ts';
+import { paginaDelGuion } from './paginasPublicadas.ts';
 
 const atajo = { url: 'http://localhost:8000/pedidos', rol: 'gerente', como: 'the manager' };
 const bueno: AccionQa[] = [
@@ -60,6 +61,23 @@ describe('el guion de «Auto-run»', () => {
   it('escribe solo en campos, y nunca en uno secreto', () => {
     expect(con({ hace: 'escribir', en: { que: 'boton', nombre: 'Save' }, texto: 'x' })).toContain('«campo»');
     for (const nombre of ['Password', 'Contraseña', 'API key', 'Clave', 'Card number']) expect(con({ hace: 'escribir', en: { que: 'campo', nombre }, texto: 'x' }), nombre).toContain('secreto');
+  });
+
+  it('en una página publicada, sin atajo: mira y oprime sin salir de su dirección, y no escribe ni acepta (nmx3lzlirtit)', () => {
+    const pagina = { url: 'https://ana.example.org/tesis/#cap-1', base: 'https://ana.example.org/tesis/' };
+    const fin = bueno[5];
+    const de = (...x: unknown[]) => problemaDelGuion([...x, fin], undefined, pagina);
+    expect(de({ hace: 'ir', ruta: '/tesis/cap-2#a' }, { hace: 'clic', en: { que: 'boton', nombre: 'Next' } }, { hace: 'esperar', ve: 'Chapter 2' })).toBeNull();
+    for (const ruta of ['/', '/tesis-2', '/tesis/../otra', '/tesis/%2e%2e/otra', '/tesis/..%2fotra', 'https://otra.example.org/', '//otra.example.org/tesis/']) expect(de({ hace: 'ir', ruta }), ruta).toContain('`ruta`');
+    expect(de(bueno[2])).toContain('página publicada');
+    expect(de({ hace: 'clic', en: { que: 'boton', nombre: 'Save' }, acepta: true })).toContain('página publicada');
+    expect(de({ hace: 'evaluar' })).toContain('`hace`');
+    // Con un atajo manda el atajo, y una página que no es de las publicadas no vale
+    expect(problemaDelGuion([fin], atajo, pagina)).toContain('`atajo`');
+    expect(problemaDelGuion([fin], undefined, { ...pagina, url: 'https://otra.example.org/' })).toContain('`paginasPublicadas`');
+    expect(paginaDelGuion({ ir: { url: pagina.url } }, [pagina.base])).toEqual(pagina);
+    for (const paso of [{ atajo, ir: { url: pagina.url } }, { ir: { url: 'https://ana.example.org/' } }, { ir: {} }, {}]) expect(paginaDelGuion(paso, [pagina.base])).toBeUndefined();
+    expect(paginaDelGuion({ ir: { url: pagina.url } }, undefined)).toBeUndefined();
   });
 
   it('lo que falla lleva su código y sus datos; lo que no lanzó el guion es que el navegador se detuvo', () => {

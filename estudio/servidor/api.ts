@@ -28,7 +28,7 @@ import { candadosDelAtajo, direccionDeLaPuerta, esDispositivoQa, esPeticionLocal
 import { cabecerasDePublicada, cabecerasEnLocal, respondeEnLocal } from './acceso.ts';
 import { AutoRun } from './autoRun.ts';
 import { problemaDelGuion } from '../../src/director/autoQa.ts';
-import { esPaginaPublicada } from '../../src/director/paginasPublicadas.ts';
+import { esPaginaPublicada, paginaDelGuion } from '../../src/director/paginasPublicadas.ts';
 import { dialogoDeCarpeta } from './dialogoCarpeta.ts';
 import { correccionDeParte } from '../../src/director/dosIdiomas.ts';
 import { CABECERAS_QA, EVENTO_NOTA_QA, marcaSinCache, notaDeQa, paginaQa, rehusaElMarco, TAMANOS_QA, type DirectorQa } from '../src/qa.ts';
@@ -2728,7 +2728,7 @@ export function servidorDirector(): Plugin {
               },
               ...(esDispositivoQa(dispositivoDelPaso) ? { dispositivo: dispositivoDelPaso } : {}),
               // «Auto-run», solo con un guion que valga (pd_auto_qa)
-              ...(p && typeof p !== 'string' && p.auto && !problemaDelGuion(p.auto, p.atajo) ? { auto: p.auto } : {}),
+              ...(p && typeof p !== 'string' && p.auto && !problemaDelGuion(p.auto, p.atajo, paginaDelGuion(p, planQa.paginasPublicadas)) ? { auto: p.auto } : {}),
             });
             // Una página publicada del proyecto, en la parte que nombra el paso, también abre en la pestaña de QA (nmwpc43ottit,
             // nmwpkja4dtit; de cualquier proyecto, nmx0u59nmtit). La dirección sale del plan, nunca de la petición, y solo para
@@ -2794,7 +2794,7 @@ export function servidorDirector(): Plugin {
             const p = m?.pasos[de.paso];
             if (!p || typeof p === 'string') return responder(res, 400, { error: t('servidor.api.pasoYaNoEsta') });
             const repo = await leerRutaRepositorio(raiz, id);
-            const falla = autoRun.empezar({ de, auto: p.auto, atajo: p.atajo, direccion: req.socket.remoteAddress, interruptor: !!repo && existsSync(join(repo, INTERRUPTOR_PUERTA)), raiz });
+            const falla = autoRun.empezar({ de, auto: p.auto, atajo: p.atajo, pagina: paginaDelGuion(p, plan.paginasPublicadas), direccion: req.socket.remoteAddress, interruptor: !!repo && existsSync(join(repo, INTERRUPTOR_PUERTA)), raiz });
             if (falla) return responder(res, falla === 'deAfuera' ? 403 : falla === 'ocupado' ? 409 : 400, { error: t(falla === 'sinGuion' || falla === 'ocupado' ? `servidor.api.auto.${falla}` : `servidor.api.atajo.${falla}`) });
             return responder(res, 200, { vista: autoRun.vista(de, req.socket.remoteAddress) });
           }

@@ -3135,6 +3135,12 @@ describe('los pasos que se hacen en el Studio se marcan solos', () => {
     const con = (paso: Paso) => validarPlan({ ...p, paginasPublicadas: ['https://tienda.example.com/'], misiones: [...p.misiones, mision([paso])] }, ['titular', 'ana']).filter((e) => e.includes('«t_meta»'));
     const entorno = { necesita: 'The app running on port 8000 and its door built.', comprobado: 'The door route answers in the app.' };
     const atajo = { url: 'http://localhost:8000/pedidos', rol: 'gerente', como: 'the manager' };
+    // El guion de «Auto-run» en una página publicada, sin atajo: mira y oprime, sin escribir ni salir de ella (nmx3lzlirtit)
+    const publicado = (url: string, ...auto: unknown[]) => con({ texto: 'Look at the shop.', ir: { url, etiqueta: 'Open the shop' }, auto: [...auto, { hace: 'captura', espera: 'The list of products.' }] as never });
+    expect(publicado('https://tienda.example.com/', { hace: 'ir', ruta: '/productos' }, { hace: 'clic', en: { que: 'enlace', nombre: 'Shoes' } })).toEqual([]);
+    expect(publicado('https://otra.example.com/')[0]).toContain('Auto-run');
+    expect(publicado('https://tienda.example.com/', { hace: 'escribir', en: { que: 'campo', nombre: 'Name' }, texto: 'x' })[0]).toContain('página publicada');
+    expect(publicado('https://tienda.example.com/', { hace: 'ir', ruta: '//otra.example.com/' })[0]).toContain('`ruta`');
     expect(con({ texto: 'Look at the orders page.', atajo: { ...atajo, dispositivo: 'telefono' }, entorno })).toEqual([]);
     expect(con({ texto: 'Look at the orders page.', atajo: { ...atajo, dispositivo: 'tableta' }, entorno })).toEqual([]);
     expect(con({ texto: 'Look at the orders page.', atajo: { ...atajo, dispositivo: 'movil' as 'telefono' }, entorno })[0]).toContain('`dispositivo`');

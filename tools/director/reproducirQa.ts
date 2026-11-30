@@ -1,7 +1,7 @@
 // Reproduce el guion de «Auto-run» (pedido pd_auto_qa; src/director/autoQa.ts dice su formato): mira (ir, esperar y capturar),
 // oprime y escribe (actuarQa.ts), en un navegador sin pantalla, con el Edge o el Chrome del computador, por el mismo canal de
-// depuración que mirar.ts. Vale para cualquier proyecto con un `atajo` y corre solo en la aplicación local de ese atajo: si la
-// página sale de ella (también por una redirección, un clic o una ventana nueva), se corta ahí. Lo llaman la
+// depuración que mirar.ts. Vale para cualquier proyecto con un `atajo` y corre solo en la aplicación local de ese atajo, o en la
+// página publicada del botón del paso (nmx3lzlirtit), sin puerta y sin salir de su dirección: si la página sale de ella (también por una redirección, un clic o una ventana nueva), se corta ahí. Lo llaman la
 // ruta «/auto» del Studio (estudio/servidor/autoRun.ts, con el botón de la pestaña de QA) y mirar.ts --guion, para probarlo.
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -10,7 +10,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { direccionDeLaPuerta, direccionDeSalida, type AtajoDelPaso } from '../../src/director/atajo.ts';
 import { FallaDelGuion, fallaDe, problemaDelGuion, type AccionQa, type FallaQa } from '../../src/director/autoQa.ts';
-import { candidatosNavegador, SIN_GPU } from '../../src/director/mirada.ts';
+import { candidatosNavegador, SIN_GPU, WEBGL_POR_PROCESADOR } from '../../src/director/mirada.ts';
+import { esPaginaPublicada, type PaginaDelGuion } from '../../src/director/paginasPublicadas.ts';
 import { actuar } from './actuarQa.ts';
 
 /** Lo que se espera a que cargue una página o a que se vea un texto, si el guion no dice otra cosa. */
@@ -27,7 +28,9 @@ export interface ResultadoDelGuion {
 
 export interface OpcionesDelGuion {
   guion: unknown;
-  atajo: unknown;
+  atajo?: unknown;
+  /** Sin atajo: la página publicada en la que corre (paginaDelGuion). */
+  pagina?: PaginaDelGuion;
   /** Dónde quedan las capturas. */
   carpeta: string;
   /** El navegador; sin darlo, el primero que exista de candidatosNavegador. */
@@ -95,18 +98,21 @@ async function cerrarNavegador(hijo: ChildProcess, perfil: string, cerrar?: () =
 
 export async function reproducirGuion(o: OpcionesDelGuion): Promise<ResultadoDelGuion> {
   const no = (e: unknown, accion = 0, capturas: ResultadoDelGuion['capturas'] = []): ResultadoDelGuion => ({ ok: false, capturas, falla: fallaDe(e, accion) });
-  const problema = problemaDelGuion(o.guion, o.atajo);
+  const problema = problemaDelGuion(o.guion, o.atajo, o.pagina);
   if (problema) return no(new FallaDelGuion('guionInvalido', { problema }));
   const guion = o.guion as AccionQa[];
   const atajo = o.atajo as AtajoDelPaso;
   const navegador = o.navegador !== undefined ? o.navegador : navegadorDeAqui();
   if (!navegador) return no(new FallaDelGuion('sinNavegador'));
-  const origen = new URL(atajo.url).origin;
-  const deLaApp = (url: string) => URL.canParse(url) && new URL(url).origin === origen;
+  // Donde empieza, y de donde no sale: el origen de la aplicación del atajo, o la página publicada, con su ruta
+  const publicada = o.pagina;
+  const inicio = publicada?.url ?? atajo.url;
+  const origen = publicada?.base ?? new URL(inicio).origin;
+  const deLaApp = (url: string) => (publicada ? esPaginaPublicada(url, [publicada.base]) : URL.canParse(url) && new URL(url).origin === origen);
 
   await mkdir(o.carpeta, { recursive: true });
   const perfil = await mkdtemp(join(tmpdir(), 'stl-auto-'));
-  const hijo = spawn(navegador, ['--headless=new', ...SIN_GPU, '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', '--disable-extensions', `--user-data-dir=${perfil}`, `--window-size=${o.ancho ?? 1440},${o.alto ?? 900}`, '--remote-debugging-port=0', 'about:blank'], { stdio: 'ignore', windowsHide: true });
+  const hijo = spawn(navegador, ['--headless=new', ...(publicada ? WEBGL_POR_PROCESADOR : SIN_GPU),'--hide-scrollbars', '--no-first-run', '--no-default-browser-check', '--disable-extensions', `--user-data-dir=${perfil}`, `--window-size=${o.ancho ?? 1440},${o.alto ?? 900}`, '--remote-debugging-port=0', 'about:blank'], { stdio: 'ignore', windowsHide: true });
   let noArranco: Error | null = null;
   hijo.once('error', (e) => (noArranco = e));
   let cdp: Awaited<ReturnType<typeof conectar>> | null = null;
@@ -183,7 +189,7 @@ export async function reproducirGuion(o: OpcionesDelGuion): Promise<ResultadoDel
     await c.orden('Browser.setDownloadBehavior', { behavior: 'deny' });
     await c.orden('Fetch.enable', { patterns: [{ urlPattern: '*', resourceType: 'Document', requestStage: 'Request' }] });
     const sigueEnLaApp = () => {
-      if (salioA !== null) throw new FallaDelGuion('saleDeLaApp', { destino: URL.canParse(salioA) && new URL(salioA).origin !== 'null' ? new URL(salioA).origin : salioA.slice(0, 100), origen });
+      if (salioA !== null) throw new FallaDelGuion('saleDeLaApp', { destino: URL.canParse(salioA) && new URL(salioA).origin !== 'null' ? `${new URL(salioA).origin}${publicada ? new URL(salioA).pathname : ''}` : salioA.slice(0, 100), origen });
       if (ventana !== null) throw new FallaDelGuion('otraVentana');
       if (pregunto !== null) throw new FallaDelGuion('pregunto', { pregunta: pregunto });
     };
@@ -220,7 +226,7 @@ export async function reproducirGuion(o: OpcionesDelGuion): Promise<ResultadoDel
       const f = await c.orden('Page.captureScreenshot', { format: 'jpeg', quality: 60 }).catch(() => null);
       o.alAvanzar({ accion, foto: typeof f?.data === 'string' ? f.data : null });
     };
-    if (o.conPuerta) {
+    if (o.conPuerta && !publicada) {
       // La sesión, por la puerta del proyecto, como la pestaña de QA; si se queda en ella, no la abrió
       await irA(direccionDeLaPuerta(atajo));
       const donde = new URL((await c.orden('Page.getFrameTree')).frameTree.frame.url);
@@ -228,14 +234,14 @@ export async function reproducirGuion(o: OpcionesDelGuion): Promise<ResultadoDel
       salida = () => c.orden('Page.navigate', { url: direccionDeSalida(atajo) }).then(() => pausa(500));
     } else if (guion[0].hace !== 'ir') {
       accion = 1;
-      await irA(atajo.url);
+      await irA(inicio);
     }
     for (const [i, a] of guion.entries()) {
       accion = i + 1;
       sigueEnLaApp();
       await mostrar();
       if (a.hace !== 'esperar') acepta = a.hace === 'clic' && a.acepta === true;
-      if (a.hace === 'ir') await irA(new URL(a.ruta, atajo.url).href);
+      if (a.hace === 'ir') await irA(new URL(a.ruta, inicio).href);
       else if (a.hace === 'clic' || a.hace === 'escribir') {
         await (a.hace === 'clic' ? mano.oprimir(a.en) : mano.escribir(a.en, a.texto));
         await asentar();

@@ -6,9 +6,12 @@
  *
  * Es una lista cerrada de acciones, sin código de ninguna clase: ir a una ruta de la misma aplicación, oprimir, escribir,
  * esperar y capturar. Lo que se oprime o se llena se dice por su nombre a la vista, nunca por un selector ni un guion de
- * página, y solo vale en un paso con su `atajo`, que siempre es una dirección de este computador.
+ * página, y solo vale en un paso con su `atajo`, que siempre es una dirección de este computador, o cuyo botón lleva a una
+ * página publicada del proyecto (`paginasPublicadas`, del plan; nota nmx3lzlirtit): ahí no hay puerta que abrir, no se sale de
+ * su dirección y solo se mira y se oprime, porque lo que se escribe o se acepta en una página de internet llega a otros.
  */
 import { esDireccionLocal, problemaDelAtajo, type AtajoDelPaso } from './atajo.ts';
+import { esPaginaPublicada, type PaginaDelGuion } from './paginasPublicadas.ts';
 
 /** Lo que se oprime o se llena, como se ve en pantalla. `numero`: cuál, si hay varios con el mismo nombre (desde 1). */
 export interface ObjetivoQa {
@@ -105,7 +108,20 @@ function problemaDelObjetivo(en: unknown): string | null {
   return problemaDelTexto(o.nombre, 'en.nombre');
 }
 
-function problemaDeLaAccion(a: unknown, atajo: AtajoDelPaso): string | null {
+/** Lo que le falta a una ruta de una página publicada: ser de su mismo origen y de dentro de ella. */
+function problemaDeLaRuta(ruta: string, pagina: PaginaDelGuion): string | null {
+  if (!ruta.startsWith('/') || /^\/[/\\]/.test(ruta) || /[\\\s]/.test(ruta)) return 'su `ruta` no es una ruta de la página publicada';
+  const u = new URL(ruta, pagina.base);
+  let camino = u.pathname;
+  try {
+    camino = decodeURIComponent(camino);
+  } catch {
+    return 'su `ruta` no se puede leer';
+  }
+  return !esPaginaPublicada(u.href, [pagina.base]) || camino.split(/[/\\]/).includes('..') ? 'su `ruta` sale de la página publicada del paso' : null;
+}
+
+function problemaDeLaAccion(a: unknown, atajo: AtajoDelPaso, pagina?: PaginaDelGuion): string | null {
   if (!a || typeof a !== 'object' || Array.isArray(a)) return 'no es un objeto con su `hace`';
   const x = a as Record<string, unknown>;
   if (typeof x.hace !== 'string' || !Object.hasOwn(CLAVES, x.hace)) return `su \`hace\` no es una de ${Object.keys(CLAVES).map((k) => `«${k}»`).join(', ')}`;
@@ -123,7 +139,11 @@ function problemaDeLaAccion(a: unknown, atajo: AtajoDelPaso): string | null {
     if (p) return p;
   }
   if (x.acepta !== undefined && x.acepta !== true) return 'su `acepta` no es `true`: sin él, una pregunta de la página no se acepta';
-  if (x.hace === 'ir') {
+  if (pagina) {
+    if (x.hace === 'escribir') return 'escribe en una página publicada: ahí solo se mira y se oprime, porque lo que se escribe llega a otros';
+    if (x.acepta !== undefined) return 'acepta una pregunta de una página publicada: contestarla es de la persona';
+    if (x.hace === 'ir') return problemaDeLaRuta(String(x.ruta), pagina);
+  } else if (x.hace === 'ir') {
     // Solo una ruta de la misma aplicación, y nunca la de la puerta: abrir o cerrar la sesión es del Studio
     const ruta = String(x.ruta);
     if (!ruta.startsWith('/') || /^\/[/\\]/.test(ruta) || /[\\\s]/.test(ruta)) return 'su `ruta` no es una ruta de la aplicación del atajo («/pedidos»)';
@@ -146,13 +166,14 @@ function problemaDeLaAccion(a: unknown, atajo: AtajoDelPaso): string | null {
   return null;
 }
 
-/** Lo que le falta al guion de un paso para valer, o null. Pura: la usa `validarPlan`. */
-export function problemaDelGuion(auto: unknown, atajo: unknown): string | null {
-  if (problemaDelAtajo(atajo)) return 'va sin un `atajo` que valga: solo corre en la aplicación del proyecto, en este computador';
+/** Lo que le falta al guion de un paso para valer, o null; `pagina`, la publicada de su botón (paginaDelGuion). Pura: la usa `validarPlan`. */
+export function problemaDelGuion(auto: unknown, atajo: unknown, pagina?: PaginaDelGuion): string | null {
+  const sinLugar = pagina ? atajo !== undefined || !esPaginaPublicada(pagina.url, [pagina.base]) : !!problemaDelAtajo(atajo);
+  if (sinLugar) return 'va sin un `atajo` que valga ni un botón a una de sus `paginasPublicadas`: solo corre en la aplicación del proyecto, en este computador, o en esa página';
   if (!Array.isArray(auto) || !auto.length) return 'no es una lista de acciones';
   if (auto.length > MAX_ACCIONES) return `trae ${auto.length} acciones: son de 1 a ${MAX_ACCIONES}`;
   for (const [i, a] of auto.entries()) {
-    const p = problemaDeLaAccion(a, atajo as AtajoDelPaso);
+    const p = problemaDeLaAccion(a, atajo as AtajoDelPaso, pagina);
     if (p) return `su acción ${i + 1} ${p}`;
   }
   // Sin una captura al final nadie ve cómo quedó

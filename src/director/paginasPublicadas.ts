@@ -11,12 +11,28 @@ const MAX_PAGINAS = 5;
 /** Con su ruta terminada en «/», para que «/app» no valga para «/apple». */
 const conBarra = (ruta: string) => (ruta.endsWith('/') ? ruta : `${ruta}/`);
 
-/** ¿La dirección es de una de las páginas publicadas del proyecto (su origen y su ruta, o lo de dentro)? Pura. */
-export function esPaginaPublicada(url: string | undefined, paginas: readonly string[] | undefined): boolean {
-  if (!url || !Array.isArray(paginas) || !URL.canParse(url)) return false;
+/** La página publicada del proyecto a la que pertenece una dirección (su origen y su ruta, o lo de dentro), o null. Pura. */
+function basePublicada(url: string | undefined, paginas: readonly string[] | undefined): string | null {
+  if (!url || !Array.isArray(paginas) || !URL.canParse(url)) return null;
   const u = new URL(url);
-  if (u.protocol !== 'https:' || u.username || u.password) return false;
-  return paginas.some((x) => URL.canParse(x) && new URL(x).origin === u.origin && conBarra(u.pathname).startsWith(conBarra(new URL(x).pathname)));
+  if (u.protocol !== 'https:' || u.username || u.password) return null;
+  return paginas.find((x) => URL.canParse(x) && new URL(x).origin === u.origin && conBarra(u.pathname).startsWith(conBarra(new URL(x).pathname))) ?? null;
+}
+
+/** ¿La dirección es de una de las páginas publicadas del proyecto? Pura. */
+export const esPaginaPublicada = (url: string | undefined, paginas: readonly string[] | undefined): boolean => basePublicada(url, paginas) !== null;
+
+/** Dónde corre el guion de un paso sin atajo: la página de su botón y la publicada (del plan) de la que no sale. */
+export interface PaginaDelGuion {
+  url: string;
+  base: string;
+}
+
+/** La página publicada en la que corre el guion de un paso («Auto-run»): la de su botón, solo si no lleva un atajo. Pura. */
+export function paginaDelGuion(paso: { atajo?: unknown; ir?: { url?: string } }, paginas: readonly string[] | undefined): PaginaDelGuion | undefined {
+  const url = paso.atajo === undefined ? paso.ir?.url : undefined;
+  const base = basePublicada(url, paginas);
+  return url && base ? { url, base } : undefined;
 }
 
 /** Lo que le falta a la lista para valer, por entrada. Pura: la usa `validarPlan`. */

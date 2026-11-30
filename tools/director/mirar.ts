@@ -45,12 +45,12 @@ if (args.includes('--carga')) {
 // --guion: el guion de «Auto-run» (pd_auto_qa): mira, oprime y escribe, solo en la aplicación local de su atajo
 if (args.includes('--guion')) {
   const archivo = args[args.indexOf('--guion') + 1] ?? '';
-  const x = existsSync(archivo) ? (JSON.parse(await readFile(archivo, 'utf8')) as { atajo?: unknown; auto?: unknown }) : null;
+  const x = existsSync(archivo) ? (JSON.parse(await readFile(archivo, 'utf8')) as { atajo?: unknown; pagina?: { url: string; base: string }; auto?: unknown }) : null;
   if (!x) {
-    console.error('Dime el guion: --guion <archivo.json>, con { "atajo", "auto" }.');
+    console.error('Dime el guion: --guion <archivo.json>, con { "atajo", "auto" } o, en una página publicada, { "pagina": { "url", "base" }, "auto" }.');
     process.exit(1);
   }
-  const r = await reproducirGuion({ guion: x.auto, atajo: x.atajo, carpeta: join(memoria(await proyectoElegido(pedido)), 'director', 'capturas', new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')) });
+  const r = await reproducirGuion({ guion: x.auto, atajo: x.atajo, ...(x.pagina ? { pagina: x.pagina } : {}), carpeta: join(memoria(await proyectoElegido(pedido)), 'director', 'capturas', new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')) });
   for (const c of r.capturas) console.log(`Acción ${c.accion}: ${c.archivo}\n  se espera ver: ${c.espera}`);
   console.log(r.ok ? 'El guion terminó.' : `Falló${r.falla?.accion ? ` la acción ${r.falla.accion}` : ''}: ${r.falla?.codigo} ${JSON.stringify(r.falla?.datos)}`);
   process.exit(r.ok ? 0 : 1);

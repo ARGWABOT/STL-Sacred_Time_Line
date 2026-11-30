@@ -10,7 +10,7 @@ import { erroresDeArchivosClave, type ArchivoClave } from './archivosClave.ts';
 import { erroresDeTraducciones } from './dosIdiomas.ts';
 import { DISPOSITIVOS_QA, esDispositivoQa, problemaDelAtajo, type AtajoDelPaso, type DispositivoQa } from './atajo.ts';
 import { problemaDelGuion, type AccionQa } from './autoQa.ts';
-import { erroresDePaginasPublicadas, esPaginaPublicada } from './paginasPublicadas.ts';
+import { erroresDePaginasPublicadas, esPaginaPublicada, paginaDelGuion } from './paginasPublicadas.ts';
 import { atajosSinPestanaQa, avisosDePasosALocal, FUNCIONES_DEL_STUDIO } from './funciones.ts';
 import { CONFIGURACIONES, esConfigura, type Configura } from './configuracionPrimero.ts';
 import type { Idioma } from './idioma.ts';
@@ -4949,9 +4949,9 @@ export function validarPlan(guardado: Plan, personas?: Persona[], idioma?: Idiom
         const problema = problemaDelAtajo(p.atajo);
         if (problema) errores.push(`${donde} tiene un \`atajo\` que no vale: ${problema}.`);
       }
-      // El guion de «Auto-run»: solo con su atajo, y sin código de ninguna clase (autoQa.ts, pd_auto_qa)
+      // El guion de «Auto-run»: solo con su atajo o en una página publicada, y sin código de ninguna clase (autoQa.ts, pd_auto_qa)
       if (p.auto !== undefined) {
-        const problema = problemaDelGuion(p.auto, p.atajo);
+        const problema = problemaDelGuion(p.auto, p.atajo, paginaDelGuion(p, plan.paginasPublicadas));
         if (problema) errores.push(`${donde} tiene un guion de Auto-run (\`auto\`) que no vale: ${problema}.`);
       }
       if (p.varias !== undefined && (p.varias !== true || p.opciones === undefined)) errores.push(`${donde} tiene \`varias\` ${p.varias !== true ? 'que no es true' : 'sin opciones'}: \`varias: true\` va solo en un paso con opciones, para elegir una o varias.`);

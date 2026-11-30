@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { candadosDelAtajo, esPeticionLocal, type FallaDelCandado } from '../../src/director/atajo.ts';
 import { fallaDe, problemaDelGuion, type AccionQa, type FallaQa } from '../../src/director/autoQa.ts';
 import { anotarPersona, carpetaDeCorrida, guardarAuto, type CorridaDeAuto } from '../../src/director/corridasDeAuto.ts';
+import type { PaginaDelGuion } from '../../src/director/paginasPublicadas.ts';
 import { reproducirGuion, type ResultadoDelGuion } from '../../tools/director/reproducirQa.ts';
 import { enmascarar } from './terminalOculta.ts';
 
@@ -27,7 +28,8 @@ export interface VistaDeAuto {
   resultado: { ok: boolean; falla?: ResultadoDelGuion['falla']; capturas: { accion: number; espera: string; imagen: string }[]; id?: string; coincide?: boolean } | null;
 }
 
-interface Pedido { de: PasoDeAuto; auto: unknown; atajo: unknown; direccion: string | undefined; interruptor: boolean; raiz: string; navegador?: string | null }
+/** `pagina`: la publicada en la que corre un paso sin atajo, sacada del plan (paginaDelGuion); ahí no hay puerta que abrir. */
+interface Pedido { de: PasoDeAuto; auto: unknown; atajo: unknown; pagina?: PaginaDelGuion | undefined; direccion: string | undefined; interruptor: boolean; raiz: string; navegador?: string | null }
 
 const mismo = (a: PasoDeAuto, b: PasoDeAuto) => a.proyecto === b.proyecto && a.mision === b.mision && a.paso === b.paso;
 const ahora = () => new Date().toISOString();
@@ -41,9 +43,10 @@ export class AutoRun {
 
   /** Empieza, o dice por qué no. `interruptor`: si está el archivo que enciende la puerta del proyecto. */
   empezar(x: Pedido): FallaDeAuto | null {
-    const falla = candadosDelAtajo({ atajo: x.atajo, direccion: x.direccion, interruptor: x.interruptor });
+    const pagina = x.atajo === undefined ? x.pagina : undefined;
+    const falla = pagina ? (esPeticionLocal(x.direccion) ? null : 'deAfuera') : candadosDelAtajo({ atajo: x.atajo, direccion: x.direccion, interruptor: x.interruptor });
     if (falla) return falla;
-    if (problemaDelGuion(x.auto, x.atajo)) return 'sinGuion';
+    if (problemaDelGuion(x.auto, x.atajo, pagina)) return 'sinGuion';
     if (this.#vista?.corriendo) return 'ocupado';
     const vista: VistaDeAuto = { corriendo: true, accion: 0, total: (x.auto as unknown[]).length, foto: null, resultado: null };
     this.#de = x.de;
@@ -69,7 +72,7 @@ export class AutoRun {
       // Desde que empieza: si el Studio se apaga a la mitad, la revisión lo sabe
       guardar();
       const r = await reproducirGuion({
-        guion: x.auto, atajo: x.atajo, carpeta, conPuerta: true,
+        guion: x.auto, carpeta, ...(x.atajo === undefined && x.pagina ? { pagina: x.pagina } : { atajo: x.atajo, conPuerta: true }),
         ...(x.navegador !== undefined ? { navegador: x.navegador } : {}),
         alAvanzar: (p) => {
           vista.accion = p.accion;
