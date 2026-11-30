@@ -1,5 +1,5 @@
 // Lo que dejó cada corrida de «Auto-run» (pedido pd_auto_qa, trozo 5), para que el director compare sus capturas en la revisión
-// y la persona las confirme en la pestaña de QA: su guion, cómo terminó y cada captura con lo que debe mostrar. Vale para
+// (la persona no las revisa, nmx3p7n8btit): su guion, cómo terminó y cada captura con lo que debe mostrar. Vale para
 // cualquier proyecto con guiones. En este computador y fuera de git, una carpeta por proyecto (.estudio/auto/<proyecto>/): su
 // lista (corridas.jsonl) y una carpeta por corrida con sus imágenes, con tope; al sacar el proyecto del Studio se va entera
 // (proyectos.ts › queSeBorra). Lo guarda estudio/servidor/autoRun.ts y lo dice la bandeja en la entrega de su misión.
@@ -26,7 +26,7 @@ export interface CorridaDeAuto {
   capturas: { accion: number; espera: string; archivo: string }[];
   /** La página al detenerse, si falló y se alcanzó a ver. */
   quedo?: string;
-  /** Lo que dijo la persona en la pestaña de QA: si las capturas muestran lo que deben. */
+  /** Solo en las corridas de antes del 30 de noviembre de 2026 (nmx3p7n8btit), cuando la persona confirmaba las capturas: se conserva y nadie la usa. */
   persona?: { cuando: string; coincide: boolean };
 }
 
@@ -79,18 +79,9 @@ export function guardarAuto(raiz: string, c: CorridaDeAuto): void {
   }
 }
 
-/** Anota lo que dijo la persona de las capturas de una corrida que terminó bien. Null si esa corrida no está. */
-export function anotarPersona(raiz: string, de: { proyecto: string; mision: string; paso: number }, id: string, persona: NonNullable<CorridaDeAuto['persona']>): CorridaDeAuto | null {
-  const c = leerAuto(raiz, de.proyecto).find((x) => x.id === id && x.mision === de.mision && x.paso === de.paso);
-  if (!c || !c.fin || !c.ok) return null;
-  const nueva = { ...c, persona };
-  guardarAuto(raiz, nueva);
-  return nueva;
-}
-
 /**
  * Lo que la bandeja dice de los guiones de una misión: de cada paso con guion (o que ya corrió uno), su última corrida: cómo
- * terminó, lo que dijo la persona y cada captura con lo que debe mostrar, para abrirla y compararla. Un guion que nunca
+ * terminó y cada captura con lo que debe mostrar, para abrirla y compararla. Un guion que nunca
  * corrió, uno que se detuvo y uno que quedó a la mitad se dicen como son. `esta`: si el archivo sigue ahí.
  */
 export function autoEnLaBandeja(corridas: readonly CorridaDeAuto[], m: { id: string; pasos: readonly unknown[] }, enDisco: (c: CorridaDeAuto, archivo: string) => string, esta: (ruta: string) => boolean = existsSync): string[] {
@@ -120,9 +111,8 @@ export function autoEnLaBandeja(corridas: readonly CorridaDeAuto[], m: { id: str
         ...(c.quedo ? [`    How the page was when it stopped: ${imagen(c.quedo)}`] : []),
       ];
     }
-    const dijo = !c.persona ? 'the person has not said whether its captures show it' : c.persona.coincide ? `the person confirmed its captures (${c.persona.cuando})` : `the person said its captures do NOT show it (${c.persona.cuando}): look for their note`;
     return [
-      `- Step ${i + 1} played its script (Auto-run) to the end${veces}, ${c.fin}; ${dijo}. That it ended does not say that it is right: open each capture, compare it with what it should show and say in your review what you saw.${otro}`,
+      `- Step ${i + 1} played its script (Auto-run) to the end${veces}, ${c.fin}. Its captures are yours to compare, never the person's. That it ended does not say that it is right: open each capture, compare it with what it should show and say in your review what you saw.${otro}`,
       ...capturas,
     ];
   });

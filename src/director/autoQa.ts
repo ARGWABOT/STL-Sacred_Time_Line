@@ -166,6 +166,20 @@ function problemaDeLaAccion(a: unknown, atajo: AtajoDelPaso, pagina?: PaginaDelG
   return null;
 }
 
+/** Desde cuándo vale la regla de abajo en el validador (una misión cuenta por su `vigente`): lo escrito antes es historia. */
+export const CAPTURAS_DEL_DIRECTOR_DESDE = '2026-11-30T20:10:00.000Z';
+
+const PIDE_MIRARLAS = /(?<!director\s)(?<![\p{L}\d])(?:compare|check|confirm|review|look\s+at|say\s+(?:whether|if)|compara|confirma|revisa|comprueba|mira|di\s+si)(?![\p{L}\d])[^.;:!?]{0,40}?(?<![\p{L}\d])(?:captures|screenshots|capturas)(?![\p{L}\d])/iu;
+
+/**
+ * ¿Un paso con su guion le pide a la persona revisar las capturas de «Auto-run»? (nmx3p7n8btit, 30 de noviembre de 2026: quien
+ * audita es el director.) Lo dicho entre «» es de la aplicación y no cuenta. Pura: la usa `validarPlan`.
+ */
+export function pideRevisarCapturas(p: { texto?: unknown; detalle?: unknown; opciones?: unknown }): boolean {
+  const frases = (x: unknown) => (Array.isArray(x) ? x : [x]).filter((f): f is string => typeof f === 'string').map((f) => f.replace(/«[^»]*»/g, '«»'));
+  return [...frases(p.texto), ...frases(p.detalle)].some((f) => PIDE_MIRARLAS.test(f)) || frases(p.opciones).some((f) => /(?<![\p{L}\d])(?:captures|screenshots|capturas)(?![\p{L}\d])/iu.test(f));
+}
+
 /** Lo que le falta al guion de un paso para valer, o null; `pagina`, la publicada de su botón (paginaDelGuion). Pura: la usa `validarPlan`. */
 export function problemaDelGuion(auto: unknown, atajo: unknown, pagina?: PaginaDelGuion): string | null {
   const sinLugar = pagina ? atajo !== undefined || !esPaginaPublicada(pagina.url, [pagina.base]) : !!problemaDelAtajo(atajo);

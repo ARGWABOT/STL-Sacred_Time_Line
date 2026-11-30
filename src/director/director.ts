@@ -9,7 +9,7 @@
 import { erroresDeArchivosClave, type ArchivoClave } from './archivosClave.ts';
 import { erroresDeTraducciones } from './dosIdiomas.ts';
 import { DISPOSITIVOS_QA, esDispositivoQa, problemaDelAtajo, type AtajoDelPaso, type DispositivoQa } from './atajo.ts';
-import { problemaDelGuion, type AccionQa } from './autoQa.ts';
+import { CAPTURAS_DEL_DIRECTOR_DESDE, pideRevisarCapturas, problemaDelGuion, type AccionQa } from './autoQa.ts';
 import { erroresDePaginasPublicadas, esPaginaPublicada, paginaDelGuion } from './paginasPublicadas.ts';
 import { atajosSinPestanaQa, avisosDePasosALocal, FUNCIONES_DEL_STUDIO } from './funciones.ts';
 import { CONFIGURACIONES, esConfigura, type Configura } from './configuracionPrimero.ts';
@@ -4953,6 +4953,7 @@ export function validarPlan(guardado: Plan, personas?: Persona[], idioma?: Idiom
       if (p.auto !== undefined) {
         const problema = problemaDelGuion(p.auto, p.atajo, paginaDelGuion(p, plan.paginasPublicadas));
         if (problema) errores.push(`${donde} tiene un guion de Auto-run (\`auto\`) que no vale: ${problema}.`);
+        if (!aprobada && typeof m.vigente === 'string' && m.vigente >= CAPTURAS_DEL_DIRECTOR_DESDE && pideRevisarCapturas(p)) errores.push(`${donde} le pide a la persona revisar las capturas de Auto-run, o las nombra en sus opciones: las comparas tú, en la revisión siguiente; el paso y sus opciones dicen solo lo que la persona hace y ve en la pestaña.`);
       }
       if (p.varias !== undefined && (p.varias !== true || p.opciones === undefined)) errores.push(`${donde} tiene \`varias\` ${p.varias !== true ? 'que no es true' : 'sin opciones'}: \`varias: true\` va solo en un paso con opciones, para elegir una o varias.`);
       if (p.esperar !== undefined) {

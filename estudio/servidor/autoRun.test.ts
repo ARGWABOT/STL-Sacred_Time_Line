@@ -17,6 +17,7 @@ const auto = [{ hace: 'esperar', ve: 'Hello manager', segundos: 5 }, { hace: 'cl
 let app: Server;
 let atajo = { url: '', rol: 'gerente', como: 'the manager' };
 const visitas: string[] = [];
+const demoradas: number[] = [];
 
 beforeAll(async () => {
   app = createServer((req, res) => {
@@ -24,7 +25,10 @@ beforeAll(async () => {
     const u = new URL(req.url ?? '/', 'http://x');
     if (u.pathname === '/__stl/puerta') return void (u.searchParams.get('rol') === 'nadie' ? res.writeHead(404).end('no') : res.writeHead(302, { Location: u.searchParams.get('ir') ?? '/', 'Set-Cookie': 'quien=manager; Path=/' }).end());
     if (u.pathname === '/__stl/puerta/salir') return void res.end('fuera');
+    // Un archivo que se demora: la página no termina de cargar hasta que llega
+    if (u.pathname === '/lento.css') return void setTimeout(() => { demoradas.push(Date.now()); res.writeHead(200, { 'Content-Type': 'text/css' }).end(''); }, 1200);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    if (u.pathname === '/lenta') return void res.end('<link rel="stylesheet" href="/lento.css"><body><p>Slow</p></body>');
     res.end(`<body><p id="p">Hello ${/quien=(\w+)/.exec(req.headers.cookie ?? '')?.[1] ?? 'nobody'}</p><button onclick="document.getElementById('p').textContent = 'Saved'">Save</button></body>`);
   });
   await new Promise<void>((ok) => app.listen(0, '127.0.0.1', () => ok()));
@@ -88,9 +92,9 @@ describe('los candados de «Auto-run»', () => {
     const ruta = api.slice(api.indexOf("if (ruta === '/auto'"), api.indexOf("if (ruta === '/qa/nota'"));
     for (const x of ['leerPlan(id)', 'misionesAbiertas(', 'req.socket.remoteAddress', 'INTERRUPTOR_PUERTA', 'yo.rol', 'p.auto', 'p.atajo']) expect(ruta, x).toContain(x);
     expect(ruta).not.toMatch(/cuerpo\.(auto|guion|atajo|url)/);
-    // Lo que dice la persona de las capturas va con su candado, y no corre nada
-    expect(ruta.indexOf('yo.rol')).toBeLessThan(ruta.indexOf('autoRun.confirmar('));
-    expect(ruta.indexOf('autoRun.confirmar(')).toBeLessThan(ruta.indexOf('autoRun.empezar('));
+    expect(ruta.indexOf('yo.rol')).toBeLessThan(ruta.indexOf('autoRun.empezar('));
+    // La persona no confirma las capturas: las compara el director (nmx3p7n8btit)
+    expect(ruta).not.toMatch(/confirma/);
   });
 });
 
@@ -103,28 +107,39 @@ describe.skipIf(!navegador)('una corrida de verdad', () => {
     expect(a.vista({ ...de, paso: 1 }, '127.0.0.1')).toBeNull();
     const v = await terminada(a);
     expect(v.resultado?.falla).toBeUndefined();
-    expect(v).toMatchObject({ corriendo: false, accion: 4, resultado: { ok: true, capturas: [{ accion: 4, espera: 'The order is saved.' }] } });
+    expect(v).toMatchObject({ corriendo: false, accion: 4, resultado: { ok: true } });
     expect(Buffer.from(v.foto ?? '', 'base64').subarray(0, 2).toString('hex')).toBe('ffd8');
-    expect(Buffer.from(v.resultado!.capturas[0].imagen, 'base64').subarray(1, 4).toString()).toBe('PNG');
     expect(visitas.find((x) => x.startsWith('/__stl/puerta?'))).toContain('rol=gerente');
     expect(visitas).toContain('/__stl/puerta/salir');
-    // Queda guardada con sus capturas, y lo que dice la persona, solo de esa corrida y desde este computador (trozo 5)
+    // Queda guardada con sus capturas para el director (trozo 5), y a la pestaña no le llegan (nmx3p7n8btit)
     const id = v.resultado!.id!;
-    const guardada = () => leerAuto(carpeta, 'tienda').find((c) => c.id === id)!;
-    expect(guardada()).toMatchObject({ ok: true, guion: auto, capturas: [{ accion: 4, espera: 'The order is saved.', archivo: '04-captura.png' }] });
-    expect(readFileSync(join(carpetaDeCorrida(carpeta, 'tienda', id), '04-captura.png')).toString('base64')).toBe(v.resultado!.capturas[0].imagen);
-    const dice = { de, id: id as unknown, coincide: true as unknown, direccion: '127.0.0.1' as string | undefined, raiz: carpeta };
-    expect(a.confirmar({ ...dice, direccion: '192.168.1.20' })).toBe('deAfuera');
-    for (const malo of [{ id: 'otra' }, { coincide: 'si' }, { de: { ...de, paso: 1 } }]) expect(a.confirmar({ ...dice, ...malo })).toBe('sinCorrida');
-    expect(guardada().persona).toBeUndefined();
-    expect(a.confirmar(dice)).toBeNull();
-    expect(guardada().persona).toMatchObject({ coincide: true });
-    expect(a.vista(de, '127.0.0.1')).toMatchObject({ resultado: { coincide: true } });
+    expect(v.resultado).toEqual({ ok: true, id });
+    expect(leerAuto(carpeta, 'tienda').find((c) => c.id === id)).toMatchObject({ ok: true, guion: auto, capturas: [{ accion: 4, espera: 'The order is saved.', archivo: '04-captura.png' }] });
+    expect(readFileSync(join(carpetaDeCorrida(carpeta, 'tienda', id), '04-captura.png')).subarray(1, 4).toString()).toBe('PNG');
+  }, 60_000);
+
+  it('el navegador espera a que la página termine de cargar antes de la primera acción (nmx3p7n8btit)', async () => {
+    const a = new AutoRun();
+    const antes = demoradas.length;
+    const lento = [{ hace: 'captura', espera: 'The whole page.' }];
+    expect(a.empezar({ ...base(), auto: lento, atajo: { ...atajo, url: atajo.url.replace('/pedidos', '/lenta') } })).toBeNull();
+    const primera = async () => {
+      for (let i = 0; i < 300; i++) {
+        const v = a.vista(de, '::1');
+        if (v && v !== 'deAfuera' && v.accion >= 1) return Date.now();
+        await new Promise((ok) => setTimeout(ok, 20));
+      }
+      throw new Error('no empezó');
+    };
+    const empezo = await primera();
+    expect(demoradas.length).toBe(antes + 1);
+    expect(empezo).toBeGreaterThanOrEqual(demoradas.at(-1)!);
+    expect((await terminada(a)).resultado).toMatchObject({ ok: true });
   }, 60_000);
 
   it('una puerta que no abre la sesión lo dice, sin correr el guion', async () => {
     const a = new AutoRun();
     expect(a.empezar({ ...base(), atajo: { ...atajo, rol: 'nadie' } })).toBeNull();
-    expect((await terminada(a)).resultado).toMatchObject({ ok: false, capturas: [], falla: { accion: 0, codigo: 'puertaNoAbre' } });
+    expect((await terminada(a)).resultado).toMatchObject({ ok: false, falla: { accion: 0, codigo: 'puertaNoAbre' } });
   }, 60_000);
 });

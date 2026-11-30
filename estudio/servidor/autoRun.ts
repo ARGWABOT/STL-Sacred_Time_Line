@@ -1,12 +1,12 @@
 // «Auto-run» en el servidor del Studio (pedido pd_auto_qa; la ruta «/auto» de api.ts): corre el guion de un paso, que
 // sale del plan y nunca de la petición, con los mismos candados que «/atajo» y «/qa», uno a la vez, y da lo que se ve mientras
 // corre (la acción de ahora y la página) y su resultado. Lo muestra la pestaña de QA (qa.ts, qaPagina.ts, autoPanel.ts). Cada
-// corrida queda guardada con sus capturas para la revisión (trozo 5: corridasDeAuto.ts), y la persona dice ahí si muestran lo que deben.
-import { readFile, writeFile } from 'node:fs/promises';
+// corrida queda guardada con sus capturas para la revisión (trozo 5: corridasDeAuto.ts), donde las compara el director.
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { candadosDelAtajo, esPeticionLocal, type FallaDelCandado } from '../../src/director/atajo.ts';
 import { fallaDe, problemaDelGuion, type AccionQa, type FallaQa } from '../../src/director/autoQa.ts';
-import { anotarPersona, carpetaDeCorrida, guardarAuto, type CorridaDeAuto } from '../../src/director/corridasDeAuto.ts';
+import { carpetaDeCorrida, guardarAuto, type CorridaDeAuto } from '../../src/director/corridasDeAuto.ts';
 import type { PaginaDelGuion } from '../../src/director/paginasPublicadas.ts';
 import { reproducirGuion, type ResultadoDelGuion } from '../../tools/director/reproducirQa.ts';
 import { enmascarar } from './terminalOculta.ts';
@@ -17,15 +17,15 @@ export type FallaDeAuto = FallaDelCandado | 'sinGuion' | 'ocupado';
 export interface PasoDeAuto { proyecto: string; mision: string; paso: number }
 
 /**
- * Lo que se ve de una corrida: en cuál acción va, la página (JPEG en base64) y, terminada, su resultado con las capturas (PNG).
- * `id`: con él quedó guardada para el director; sin él, no se pudo guardar. `coincide`: lo que dijo la persona de las capturas.
+ * Lo que se ve de una corrida: en cuál acción va, la página (JPEG en base64) y, terminada, cómo le fue. Sus capturas no van a la
+ * pestaña: las compara el director (nmx3p7n8btit). `id`: con él quedó guardada para la revisión; sin él, no se pudo guardar.
  */
 export interface VistaDeAuto {
   corriendo: boolean;
   accion: number;
   total: number;
   foto: string | null;
-  resultado: { ok: boolean; falla?: ResultadoDelGuion['falla']; capturas: { accion: number; espera: string; imagen: string }[]; id?: string; coincide?: boolean } | null;
+  resultado: { ok: boolean; falla?: ResultadoDelGuion['falla']; id?: string } | null;
 }
 
 /** `pagina`: la publicada en la que corre un paso sin atajo, sacada del plan (paginaDelGuion); ahí no hay puerta que abrir. */
@@ -79,15 +79,13 @@ export class AutoRun {
           if (p.foto) vista.foto = p.foto;
         },
       });
-      const capturas = [];
-      for (const c of r.capturas) capturas.push({ accion: c.accion, espera: c.espera, imagen: (await readFile(c.archivo)).toString('base64') });
-      resultado = { ok: r.ok, capturas, ...(r.falla ? { falla: r.falla } : {}) };
+      resultado = { ok: r.ok, ...(r.falla ? { falla: r.falla } : {}) };
       corrida.capturas = r.capturas.map((c) => ({ accion: c.accion, espera: c.espera, archivo: c.archivo.slice(carpeta.length + 1) }));
       if (!r.ok && vista.foto) {
         await writeFile(join(carpeta, 'al-detenerse.jpg'), Buffer.from(vista.foto, 'base64')).then(() => (corrida.quedo = 'al-detenerse.jpg')).catch(() => {});
       }
     } catch (e) {
-      resultado = { ok: false, capturas: [], falla: fallaDe(e, vista.accion) };
+      resultado = { ok: false, falla: fallaDe(e, vista.accion) };
     }
     corrida.ok = resultado.ok;
     if (resultado.falla) corrida.falla = tapada(resultado.falla);
@@ -95,16 +93,6 @@ export class AutoRun {
     if (guardar()) resultado.id = corrida.id;
     vista.resultado = resultado;
     vista.corriendo = false;
-  }
-
-  /** Lo que la persona dice de las capturas de la última corrida de ese paso, guardado para la revisión; o por qué no. */
-  confirmar(x: { de: PasoDeAuto; id: unknown; coincide: unknown; direccion: string | undefined; raiz: string }): 'deAfuera' | 'sinCorrida' | null {
-    if (!esPeticionLocal(x.direccion)) return 'deAfuera';
-    const resultado = this.#de && mismo(this.#de, x.de) ? this.#vista?.resultado : null;
-    if (!resultado?.ok || !resultado.id || resultado.id !== x.id || typeof x.coincide !== 'boolean') return 'sinCorrida';
-    if (!anotarPersona(x.raiz, x.de, resultado.id, { cuando: ahora(), coincide: x.coincide })) return 'sinCorrida';
-    resultado.coincide = x.coincide;
-    return null;
   }
 
   /** Cómo va la de ese paso, solo para este computador: null si la última fue de otro, o ninguna. */

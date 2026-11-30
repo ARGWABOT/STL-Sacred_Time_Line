@@ -3124,6 +3124,17 @@ describe('los pasos que se hacen en el Studio se marcan solos', () => {
     const auto = [{ hace: 'captura' as const, espera: 'The list of orders.' }];
     expect(con({ texto: 'Look at the orders page.', atajo, entorno, auto })).toEqual([]);
     expect(con({ texto: 'Look at the orders page.', auto })[0]).toContain('Auto-run');
+    // Las capturas las compara el director: un paso con guion no se las pide a la persona (nmx3p7n8btit)
+    const con2 = (paso: Partial<Exclude<Paso, string>>, vigente = '2026-11-30T21:00:00.000Z') => validarPlan({ ...p, misiones: [...p.misiones, { ...mision([{ texto: 'Press «Auto-run».', atajo, entorno, auto, ...paso }]), vigente }] }, ['titular', 'ana']).filter((e) => e.includes('«t_meta»'));
+    expect(con2({})).toEqual([]);
+    expect(con2({ texto: 'Press «Auto-run» and compare the two captures.' })[0]).toContain('capturas de Auto-run');
+    expect(con2({ texto: 'Press «Auto-run».', detalle: ['Mira si las capturas muestran la lista.'] })[0]).toContain('capturas de Auto-run');
+    expect(con2({ opciones: ['It played and the captures show it', 'It did not play'] })[0]).toContain('capturas de Auto-run');
+    // Decir que las compara el director, o nombrar algo de la aplicación, no es pedirlo
+    expect(con2({ texto: 'Press «Auto-run»; the director compares the captures. El director compara las capturas.', opciones: ['It played by itself', 'Something failed'] })).toEqual([]);
+    expect(con2({ texto: 'Check the «My captures» list.' })).toEqual([]);
+    // Lo escrito antes de la regla es historia
+    expect(con2({ texto: 'Press «Auto-run» and compare the two captures.' }, '2026-11-30T18:56:30.000Z')).toEqual([]);
     expect(con({ texto: 'Look at the orders page.', atajo, entorno, auto: [{ hace: 'script', texto: 'x' } as never] })[0]).toContain('`hace`');
     // Nunca a una dirección de afuera, y siempre con el rol dicho para la persona
     expect(con({ texto: 'Look at the orders page.', atajo: { ...atajo, url: 'https://tienda.example.com/pedidos' }, entorno })[0]).toContain('`atajo`');

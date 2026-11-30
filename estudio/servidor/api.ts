@@ -2729,6 +2729,8 @@ export function servidorDirector(): Plugin {
               ...(esDispositivoQa(dispositivoDelPaso) ? { dispositivo: dispositivoDelPaso } : {}),
               // «Auto-run», solo con un guion que valga (pd_auto_qa)
               ...(p && typeof p !== 'string' && p.auto && !problemaDelGuion(p.auto, p.atajo, paginaDelGuion(p, planQa.paginasPublicadas)) ? { auto: p.auto } : {}),
+              // El botón espera también a que la aplicación local responda (nmx3p7n8btit)
+              ...(atajo ? { local: true } : {}),
             });
             // Una página publicada del proyecto, en la parte que nombra el paso, también abre en la pestaña de QA (nmwpc43ottit,
             // nmwpkja4dtit; de cualquier proyecto, nmx0u59nmtit). La dirección sale del plan, nunca de la petición, y solo para
@@ -2769,7 +2771,6 @@ export function servidorDirector(): Plugin {
           }
           // «Auto-run» (pd_auto_qa, trozo 4; autoRun.ts): corre el guion del paso de una misión abierta (POST) o da lo que se ve
           // de esa corrida (GET). El guion y la dirección salen del plan, nunca de la petición, con los candados de «/atajo».
-          // Con `confirma` (POST), no corre nada: anota lo que la persona dice de las capturas de la última corrida
           if (ruta === '/auto' && (req.method === 'POST' || req.method === 'GET')) {
             const cuerpo = req.method === 'POST' ? await leerCuerpo(req) : null;
             const q = new URL(req.url ?? '', 'http://localhost').searchParams;
@@ -2782,13 +2783,6 @@ export function servidorDirector(): Plugin {
             if (deOtro) return responder(res, 409, { error: t('servidor.api.proyectoNoEsElActivo', { otro: deOtro, activo: id }) });
             const yo = await leerIdentidad(raiz, id);
             if (!yo.rol) return responder(res, 403, { error: yo.problema ?? t('servidor.api.estudioNoSabeQuien') });
-            // Lo que la persona dice de las capturas (trozo 5): queda con su corrida, para la revisión
-            const dice = cuerpo.confirma as { id?: unknown; coincide?: unknown } | null | undefined;
-            if (dice) {
-              const no = autoRun.confirmar({ de, id: dice.id, coincide: dice.coincide, direccion: req.socket.remoteAddress, raiz });
-              if (no) return responder(res, no === 'deAfuera' ? 403 : 409, { error: t(no === 'deAfuera' ? 'servidor.api.atajo.deAfuera' : 'servidor.api.auto.sinCorrida') });
-              return responder(res, 200, { vista: autoRun.vista(de, req.socket.remoteAddress) });
-            }
             const plan = await leerPlan(id);
             const m = misionesAbiertas(plan, (await leerEstado(id, yo.rol, await leerProyecto(id))).estado, yo.rol).find((x) => x.id === de.mision);
             const p = m?.pasos[de.paso];

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { AccionQa } from './autoQa';
-import { anotarPersona, autoEnLaBandeja, autoQueSobran, carpetaDeAuto, carpetaDeCorrida, guardarAuto, leerAuto, type CorridaDeAuto } from './corridasDeAuto';
+import { autoEnLaBandeja, autoQueSobran, carpetaDeAuto, carpetaDeCorrida, guardarAuto, leerAuto, type CorridaDeAuto } from './corridasDeAuto';
 
 const raices: string[] = [];
 const raizNueva = () => { const r = mkdtempSync(join(tmpdir(), 'stl-auto-')); raices.push(r); return r; };
@@ -49,16 +49,12 @@ describe('lo que deja una corrida de «Auto-run»', () => {
     expect([...autoQueSobran([0, 1, 2].map((n) => corrida({ id: `x${n}`, paso: n })), 2)]).toEqual(['x0']);
   });
 
-  it('lo que dijo la persona queda en su corrida, solo si terminó bien y es de ese paso', () => {
+  it('una de antes, con lo que la persona dijo de sus capturas, se sigue leyendo entera (nmx3p7n8btit)', () => {
     const raiz = raizNueva();
-    const de = { proyecto: 'tienda', mision: 't_a', paso: 0 };
-    guardarAuto(raiz, corrida());
-    guardarAuto(raiz, corrida({ id: 'a2', ok: false }));
-    guardarAuto(raiz, corrida({ id: 'a3', fin: null }));
-    const dijo = { cuando: '2026-11-30T01:02:00.000Z', coincide: true };
-    expect(anotarPersona(raiz, de, 'a1', dijo)?.persona).toEqual(dijo);
-    expect(leerAuto(raiz, 'tienda').map((c) => c.persona)).toEqual([dijo, undefined, undefined]);
-    for (const [otro, id] of [[de, 'a2'], [de, 'a3'], [de, 'no'], [{ ...de, paso: 1 }, 'a1'], [{ ...de, mision: 't_b' }, 'a1']] as const) expect(anotarPersona(raiz, otro, id, dijo)).toBeNull();
+    const vieja = corrida({ persona: { cuando: '2026-11-30T01:02:00.000Z', coincide: true } });
+    guardarAuto(raiz, vieja);
+    guardarAuto(raiz, corrida({ id: 'a2' }));
+    expect(leerAuto(raiz, 'tienda')).toEqual([vieja, corrida({ id: 'a2' })]);
   });
 });
 
@@ -68,13 +64,13 @@ describe('lo que la bandeja dice de los guiones de una misión', () => {
   const dice = (corridas: CorridaDeAuto[], esta = true) => autoEnLaBandeja(corridas, m, enDisco, () => esta);
   const de1 = (x: Partial<CorridaDeAuto> = {}) => corrida({ paso: 1, ...x });
 
-  it('una que terminó bien: lo que dijo la persona y cada captura, con lo que debe mostrar y dónde está', () => {
+  it('una que terminó bien: que el director la compara y cada captura, con lo que debe mostrar y dónde está', () => {
     const [cabeza, captura, ...mas] = dice([de1({ id: 'a0' }), de1(), de1({ mision: 't_otra', id: 'a9' })]);
-    expect(cabeza).toMatch(/^- Step 2 played its script \(Auto-run\) to the end \(2 runs kept; the last one\).*has not said.*open each capture/);
+    expect(cabeza).toMatch(/^- Step 2 played its script \(Auto-run\) to the end \(2 runs kept; the last one\).*yours to compare.*open each capture/);
     expect(captura).toBe('    Action 2, it should show «The order is first.»: /auto/a1/02-captura.png');
     expect(mas).toEqual([]);
-    expect(dice([de1({ persona: { cuando: 'x', coincide: true } })])[0]).toContain('the person confirmed its captures');
-    expect(dice([de1({ persona: { cuando: 'x', coincide: false } })])[0]).toContain('do NOT show it');
+    // Lo que la persona dijo en una corrida de antes ya no se cuenta: quien audita es el director
+    expect(dice([de1({ persona: { cuando: 'x', coincide: true } })])).toEqual(dice([de1()]));
     expect(dice([de1()], false)[1]).toContain('no longer on this computer');
     expect(dice([de1()])[0]).not.toContain('script changed');
     expect(dice([de1({ guion: [guion[1]] })])[0]).toContain('script changed after that run');
@@ -100,7 +96,7 @@ describe('lo que la bandeja dice de los guiones de una misión', () => {
     for (const [r, titulo] of [['plan-formats.md', 'The script of a step'], ['plan-formats.es.md', 'El guion de un paso']]) {
       const texto = leer(`docs/metodo/director/${r}`);
       expect(texto).toContain(`**${titulo}`);
-      for (const x of ['"auto"?', '"hace": "ir"', '"hace": "clic"', '"hace": "escribir"', '"hace": "esperar"', '"hace": "captura"', '"acepta"', 'problemaDelGuion', 'corridasDeAuto.ts']) expect(texto, `${r}: ${x}`).toContain(x);
+      for (const x of ['"auto"?', '"hace": "ir"', '"hace": "clic"', '"hace": "escribir"', '"hace": "esperar"', '"hace": "captura"', '"acepta"', 'problemaDelGuion', 'corridasDeAuto.ts', 'pideRevisarCapturas']) expect(texto, `${r}: ${x}`).toContain(x);
     }
   });
 });
