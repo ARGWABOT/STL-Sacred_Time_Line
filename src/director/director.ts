@@ -2189,7 +2189,7 @@ export function textosEnOtroIdioma(plan: Pick<Plan, 'respuestas' | 'mensaje'> & 
     if (!r || r.cuando < desde) continue;
     revisar(id, [r.texto, ...(r.partes ?? []).map((p) => p.texto)]);
   }
-  revisar('mensaje', [typeof plan.mensaje === 'string' ? plan.mensaje : '']);
+  revisar('mensaje', [typeof plan.mensaje === 'string' ? plan.mensaje : plan.mensaje?.texto]);
   const resumen = plan.resumen;
   if (resumen && (resumen.fecha ?? '') >= desde) revisar('resumen', [...(resumen.avanzamos ?? []), resumen.quedamos, resumen.alerta]);
   // Cada misión abierta, entera: su título, cada paso con su detalle y sus opciones, y su entrega (lo aprobado es historia)

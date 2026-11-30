@@ -136,6 +136,7 @@ import { lineasDelMapa, sinCommitDeGit } from '../../src/director/mapa.ts';
 import { gitEn } from '../../src/director/repositorio.ts';
 import { aplicarParche } from '../../src/director/parche.ts';
 import { rotulosDeLaInterfaz } from '../../src/director/rotulosDelIdioma.ts';
+import { nombresEnOtroIdioma } from '../../src/director/nombresDeArchivo.ts';
 import { auditoriaDelMes, auditoriaSinEscribir, conLimpiezaTrasLaPuerta, limpiezaQueFalta } from '../../src/director/rebase.ts';
 import type { Nota } from '../../src/director/director.ts';
 import { CARPETA, corteDeRevision, pedidaPorPersona,enDisco as enDiscoDe, escribirDeUnaVez, guardarHuella, planCambiadoTrasCierre, leerLocal, leerRutaRepositorio, marcarAclaracion, marcarRevision, marcarUrgencia, marcarVigilia, reintentoDe, revisionDe, rutasDe, skillsPorLeer, ubicar, urgenciaActiva, type AclaracionPedida } from '../../src/director/proyectos.ts';
@@ -343,6 +344,13 @@ if (args.includes('--aplicar')) {
   if (enOtroIdioma.length) {
     console.error('Not applied: these texts the person reads are not wholly in the interface\'s language (a label, a method word or a passage in another language, also a quote of a note or an old answer); the plan stays as it was. Write them in the interface\'s language:');
     for (const f of enOtroIdioma) console.error(`- ${f.donde}: ${f.problema}`);
+    process.exit(1);
+  }
+  // Ni un nombre de archivo en otro idioma: el de un documento nuevo, o el que muestra un texto (nota nmx3iefp4tit)
+  const nombresAjenos = nombresEnOtroIdioma(r.plan, planGuardado(rutasDe(elegido).plan), r.plan.revisado ?? '', idioma, lectorDeDocumentos(elegido, repo), [elegido, proyecto.nombre, ...proyecto.equipo.map((i) => i.nombre)]);
+  if (nombresAjenos.length) {
+    console.error('Not applied: a file name the person reads is not in the language of the interface (docs/metodo/director/documents.md › «File names, in the language of the interface»); the plan stays as it was:');
+    for (const f of nombresAjenos) console.error(`- ${f.donde}: ${f.problema}`);
     process.exit(1);
   }
   // Tampoco deja inválido lo que el equipo ya guardó, con todo su estado, también lo de después del corte de la revisión:
@@ -723,7 +731,7 @@ if (args.includes('--listo')) {
       para: m.para,
       configura: m.configura,
       abierta: !['entregada', 'aprobada'].includes(estadoMision(m, completo, estado)),
-      leeElDiagnostico: documentosDeMision(m).some((d) => /diagnostico/i.test(d)),
+      leeElDiagnostico: documentosDeMision(m).some((d) => /diagnos(?:tico|is)/i.test(d)),
       empezada: pasosMarcadosHoy(m, completo, estado).length > 0,
     })));
     const lineas = lineasDeConfiguracion(config);
@@ -920,6 +928,13 @@ if (args.includes('--listo')) {
   if (otroIdioma.length) {
     console.error('Review not closed: these texts the person reads are not wholly in the interface\'s language (a label, a method word or a passage in another language, also a quote). Write them in the interface\'s language (CLAUDE.md › «What the director writes for the person»):');
     for (const f of otroIdioma) console.error(`- ${f.donde}: ${f.problema}`);
+    process.exit(1);
+  }
+  // …y los nombres de archivo que lee: el de un documento nuevo, o el que muestra un texto (regla dura nmx3iefp4tit)
+  const nombresAjenos = nombresEnOtroIdioma(plan, guardado, desde, (await leerLocal(raiz)).idioma, lectorDeDocumentos(elegido, repo), [elegido, proyecto.nombre, ...proyecto.equipo.map((i) => i.nombre)]);
+  if (nombresAjenos.length) {
+    console.error('Review not closed: a file name the person reads is not in the language of the interface: the file of a new document, or one a text shows (docs/metodo/director/documents.md › «File names, in the language of the interface»):');
+    for (const f of nombresAjenos) console.error(`- ${f.donde}: ${f.problema}`);
     process.exit(1);
   }
   // Las skills que la persona autorizó desde la última revisión: el director las lee antes de usarlas y dice en su mensaje
@@ -1432,11 +1447,11 @@ if (etapa === 'conectar') {
 } else if (etapa === 'diagnostico' && proyecto.tipo === 'nuevo') {
   linea(`NEW PROJECT: TIME FOR THE APPROACH. Follow ${PROCEDIMIENTOS.planteamiento.archivo}: what you understood, the scope,`);
   linea(`the assumptions, the risks and the open questions in plan.diagnostico; 2 or 3 goals in plan.objetivos from their goal and`);
-  linea(`from when they consider it complete; ${rutas.docs}/director/planteamiento.md with its parts and its «Para decidir»; and the mission to read it.`);
+  linea(`from when they consider it complete; ${rutas.docs}/director/${local.idioma === 'es' ? 'planteamiento' : 'approach'}.md with its parts and its «Para decidir»; and the mission to read it.`);
   if (repo) linea('There is a connected folder: look at it (diagnosticar.ts) in case something is already done, but the approach starts from what they told.');
 } else if (etapa === 'diagnostico') {
   linea(`TIME TO DIAGNOSE. Run \`node tools/director/diagnosticar.ts\`, read the repository in depth and follow ${PROCEDIMIENTOS.diagnostico.archivo}:`);
-  linea(`plan.diagnostico, 2 or 3 candidate goals in plan.objetivos, ${rutas.docs}/director/diagnostico.md with its parts`);
+  linea(`plan.diagnostico, 2 or 3 candidate goals in plan.objetivos, ${rutas.docs}/director/${local.idioma === 'es' ? 'diagnostico' : 'diagnosis'}.md with its parts`);
   linea('and its «Para decidir», the fronts with their paths, and the owner\'s mission to read it and set their goal.');
   linea(`With the X-ray's «La memoria del proyecto»: plan.diagnostico.memoria and, if it is behind, the proposal ${PROPUESTA_VERIFICAR_MEMORIA} at the end (diagnosis.md › «The project's memory»).`);
 } else if (etapa === 'objetivo') {

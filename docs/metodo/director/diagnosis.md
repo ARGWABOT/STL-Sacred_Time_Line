@@ -17,7 +17,7 @@
    - `memoria`, inside `diagnostico`: how up to date the project's own memory is (below, «The project's memory»).
    - Whether the project gets a local door into its app, and how it would open (below, «The local door»): described, never built, in the diagnosis.
    - `evaluacion`: `a_contexto` if the owner already told the context.
-   - A document `docs/director/diagnostico.md` in its memory (its format: `documents.md`) and its entry in `documentos`.
+   - A document `docs/director/diagnostico.md` (with the interface in English, `diagnosis.md`) in its memory (its format: `documents.md`) and its entry in `documentos`.
    - **If the owner has no goal yet** (they only want the diagnosis and to run it with STL), what would improve the project goes as `propuestas` (suggested missions), never as missions: they decide which ones. With the goal set, the route is drawn.
    - The owner's mission: read the diagnosis and comment on it part by part, with its button to the document, and set their goal (button to `{ "vista": "proyecto", "ancla": "p-objetivo" }`). Criteria: `a_leido`. Its steps lead by the hand (CLAUDE.md › «Lead by the hand»): in the diagnosis, what to look for (what is solid, what is missing, the candidates for the goal), «Entendido» on each idea, each decision answered at the end of its part, and «← Volver a tu misión» to come back; in «La meta», how it is set (change what they want in one of the two goals and press «Confirmar la meta y trazar la ruta», which sets it and requests the review that draws the route).
    - `mensaje` and, if you want, a first `boletin`.

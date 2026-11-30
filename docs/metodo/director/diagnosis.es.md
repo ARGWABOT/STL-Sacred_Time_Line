@@ -17,7 +17,7 @@
    - `memoria`, dentro de `diagnostico`: qué tan al día está la memoria del propio proyecto (abajo, «La memoria del proyecto»).
    - Si el proyecto lleva una puerta local a su aplicación, y cómo se abriría (abajo, «La puerta local»): se describe, nunca se construye, en el diagnóstico.
    - `evaluacion`: `a_contexto` si el titular ya contó el contexto.
-   - Un documento `docs/director/diagnostico.md` en su memoria (su formato: `documents.es.md`) y su entrada en `documentos`.
+   - Un documento `docs/director/diagnostico.md` (con la interfaz en inglés, `diagnosis.md`) en su memoria (su formato: `documents.es.md`) y su entrada en `documentos`.
    - **Si el titular todavía no tiene meta** (solo quiere el diagnóstico y llevarlo con STL), lo que mejoraría el proyecto va como `propuestas` (misiones sugeridas), nunca como misiones: él decide cuáles. Con la meta fijada, se traza la ruta.
    - La misión del titular: leer el diagnóstico y comentarlo parte por parte, con su botón al documento, y fijar su meta (botón a `{ "vista": "proyecto", "ancla": "p-objetivo" }`). Criterios: `a_leido`. Sus pasos llevan de la mano (CLAUDE.md › «Lead by the hand»): en el diagnóstico, qué buscar (lo sólido, lo que falta, los candidatos a meta), «Entendido» en cada idea, cada decisión respondida al final de su parte y «← Volver a tu misión» para volver; en «La meta», cómo se fija (cambia lo que quiera en una de las dos metas y oprime «Confirmar la meta y trazar la ruta», que la fija y pide la revisión que traza la ruta).
    - `mensaje` y, si quieres, un primer `boletin`.

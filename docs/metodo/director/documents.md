@@ -19,6 +19,8 @@ In the project's memory, `docs/director/`, in Markdown, split with `##` (each `#
 1. **<Nombre corto>.** La pregunta y mi recomendación.
 2. **<Otro>.** …
 ```
+**File names, in the language of the interface** (hard rule, whatever language the notes came in): the file of a new document is named in the language chosen in the interface, like everything in it (with English, `commercial-agent.md`, never its Spanish name); the names the procedures give in Spanish (`diagnostico.md`, `planteamiento.md`, `ruta.md`, `memoria-del-proyecto.md` and `mantenimiento.md`) are, with the interface in English, `diagnosis.md`, `approach.md`, `route.md`, `project-memory.md` and `maintenance.md`. And no text a person reads shows the name of a file in another language: say in theirs what the file is, with its button. Saved documents keep their names. `bandeja.ts --aplicar` and `--listo` do not let it through (`nombresEnOtroIdioma`).
+
 Short and meant to be read straight through: tables only if they help. Each new document goes into `plan.documentos` (`ruta`, `titulo`, `porQue`) and into the mission that asks for it.
 
 ## They are read one idea at a time

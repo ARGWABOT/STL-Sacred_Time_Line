@@ -19,6 +19,8 @@ En la memoria del proyecto, `docs/director/`, en Markdown, partidos con `##` (ca
 1. **<Nombre corto>.** La pregunta y mi recomendación.
 2. **<Otro>.** …
 ```
+**Los nombres de archivo, en el idioma de la interfaz** (regla dura, sea cual sea el idioma de las notas): el archivo de un documento nuevo se llama en el idioma elegido en la interfaz, como todo lo que trae (en inglés, `commercial-agent.md`, nunca su nombre en español); los nombres que los procedimientos dan en español (`diagnostico.md`, `planteamiento.md`, `ruta.md`, `memoria-del-proyecto.md` y `mantenimiento.md`) son, con la interfaz en inglés, `diagnosis.md`, `approach.md`, `route.md`, `project-memory.md` y `maintenance.md`. Y ningún texto que lee una persona muestra el nombre de un archivo en otro idioma: di en el suyo qué es ese archivo, con su botón. Los documentos guardados conservan su nombre. `bandeja.ts --aplicar` y `--listo` no lo dejan pasar (`nombresEnOtroIdioma`).
+
 Cortos y para leer de corrido: tablas solo si ayudan. Cada documento nuevo entra en `plan.documentos` (`ruta`, `titulo`, `porQue`) y en la misión que lo pide.
 
 ## Se leen de a una idea

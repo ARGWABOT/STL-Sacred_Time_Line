@@ -9,6 +9,6 @@
    - `diagnostico` as the approach: `fecha`, `resumen` (what you understood, the scope, the assumptions, the risks and what is still to be decided), `frentes` with the work areas the project will have (`nota` 0 if nothing exists yet; `hecho` empty or the little there is; `falta` the essentials) and `estrategia` (what the experts recommend for that kind of project, with their real sources, as in the diagnosis).
    - `objetivos`: exactly 2, derived from its definition of done: first the shortest that already validates the idea with real people, then the best fit (the goal screen shows only these two, editable; diagnosis.md › `objetivos`).
    - `frentes` with their planned `rutas` (empty if there is no repository yet) and on hold during the start, except `direccion`.
-   - `docs/director/planteamiento.md`, in its memory, with «Lo que entendí» first and its «Para decidir», and its entry in `documentos`.
+   - `docs/director/planteamiento.md` (with the interface in English, `approach.md`), in its memory, with «Lo que entendí» first and its «Para decidir», and its entry in `documentos`.
    - The owner's mission: read the approach, comment on it and set their goal. Criteria: `a_leido`. Its steps lead by the hand, as in the diagnosis (CLAUDE.md › «Lead by the hand»).
    - `evaluacion`: `a_contexto` if they already told everything.
