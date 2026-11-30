@@ -455,6 +455,19 @@ describe('«Auto-run» en la pestaña de QA (pd_auto_qa, trozo 4)', () => {
     expect(mal).toContain('It stopped at action 2 of 3 (press the button «Save»). I do not see the button «Save».');
     expect(mal).toContain('<figcaption>How the page was when it stopped</figcaption>');
     expect(panelAuto(va({ corriendo: false, accion: 0, foto: null, resultado: { ok: false, capturas: [], falla: { accion: 0, codigo: 'sinNavegador', datos: {} } } }), auto)).toContain('It did not start. This computer has neither Edge nor Chrome');
+    // Lo que la persona dice de las capturas (trozo 5): solo si terminó bien y quedó guardada; lo elegido queda marcado
+    const captura = { accion: 3, espera: 'The order', imagen: PNG };
+    const guardada = { ok: true, id: 'a1', capturas: [captura] };
+    const pide = panelAuto(va({ corriendo: false, resultado: guardada }), auto);
+    expect(pide).toContain('<button type="button" data-qa-auto-coincide="si" aria-pressed="false">Yes, they show it</button><button type="button" data-qa-auto-coincide="no" aria-pressed="false">No, they do not</button>');
+    expect(panelAuto(va({ corriendo: false, resultado: { ...guardada, coincide: true } }), auto)).toMatch(/"si" aria-pressed="true".*"no" aria-pressed="false".*The director compares them too/);
+    expect(panelAuto(va({ corriendo: false, resultado: { ...guardada, coincide: false } }), auto)).toContain('use «Take a photo note»');
+    expect(bien).not.toContain('data-qa-auto-coincide');
+    expect(bien).toContain('could not keep this run');
+    const detenida = panelAuto(va({ corriendo: false, resultado: { ok: false, id: 'a1', capturas: [], falla: { accion: 2, codigo: 'noEsta', datos: { que: 'boton', nombre: 'Save' } } } }), auto);
+    expect(detenida).not.toContain('data-qa-auto-coincide');
+    expect(detenida).toContain('reads in the next review why it stopped');
+    expect(panelAuto(va({ corriendo: false, resultado: guardada }), auto, 'gone <b>')).toContain('<p class="qa-auto-falla">gone &lt;b&gt;</p>');
     expect(fraseAuto("a<b")).toBe('<p class="qa-auto-falla">a&lt;b</p>');
     expect(fraseAuto("x", false)).toBe("<p>x</p>");
     // Lo que no es una imagen no se pinta
@@ -466,14 +479,15 @@ describe('«Auto-run» en la pestaña de QA (pd_auto_qa, trozo 4)', () => {
   });
 
   /** Una pestaña de mentira: lo que responde el Studio, en orden, y lo que se va viendo. */
-  const pestana = (vivas: ({ vista: VistaDeAuto | null } | { error: string })[], alEmpezar: { vista: VistaDeAuto | null } | { error: string } = { vista: va({ accion: 0 }) }) => {
+  const pestana = (vivas: ({ vista: VistaDeAuto | null } | { error: string })[], alEmpezar: { vista: VistaDeAuto | null } | { error: string } = { vista: va({ accion: 0 }) }, alConfirmar: (id: string, coincide: boolean) => { vista: VistaDeAuto | null } | { error: string } = () => ({ vista: null })) => {
     const visto: string[] = [];
     let abierto = false;
     let empezadas = 0;
     const c = corridaAuto({
       comoVa: async () => vivas.shift() ?? { vista: null },
       empezar: async () => { empezadas++; return alEmpezar; },
-      pintar: (v) => void visto.push(v.corriendo ? `acción ${v.accion}` : v.resultado?.ok ? 'terminó' : 'falló'),
+      confirmar: async (id, coincide) => alConfirmar(id, coincide),
+      pintar: (v, aviso) => void visto.push(aviso ? `aviso: ${aviso}` : v.resultado?.coincide !== undefined ? `dijo ${v.resultado.coincide}` : v.corriendo ? `acción ${v.accion}` : v.resultado?.ok ? 'terminó' : 'falló'),
       decir: (x) => void visto.push(x), aLaVista: () => abierto, mostrar: () => { abierto = true; visto.push('abre'); }, pausa: async () => {},
     });
     return { c, visto, cerrar: () => { abierto = false; }, empezadas: () => empezadas };
@@ -504,6 +518,32 @@ describe('«Auto-run» en la pestaña de QA (pd_auto_qa, trozo 4)', () => {
     const apagado = pestana(Array.from({ length: 40 }, () => ({ error: 'off' })));
     await apagado.c.correr();
     expect(apagado.visto.filter((x) => x === 'off')).toHaveLength(15);
+  });
+
+  it('lo que dice de las capturas va con el id de su corrida, se puede cambiar, y si no se guardó se dice sin quitarlas', async () => {
+    ponerIdioma('en');
+    const guardada = va({ corriendo: false, accion: 3, resultado: { ok: true, capturas: [], id: 'a1' } });
+    const dichas: [string, boolean][] = [];
+    const p = pestana([{ vista: guardada }], undefined, (id, coincide) => {
+      dichas.push([id, coincide]);
+      return dichas.length === 3 ? { error: 'gone' } : { vista: { ...guardada, resultado: { ...guardada.resultado!, coincide } } };
+    });
+    await p.c.confirmar(true);
+    expect(dichas).toEqual([]);
+    await p.c.correr();
+    await p.c.confirmar(true);
+    await p.c.confirmar(true);
+    await p.c.confirmar(false);
+    await p.c.confirmar(true);
+    expect(dichas).toEqual([['a1', true], ['a1', false], ['a1', true]]);
+    expect(p.visto.slice(-3)).toEqual(['dijo true', 'dijo false', 'aviso: gone']);
+    // Una que no quedó guardada no tiene qué confirmar
+    const sin = pestana([{ vista: fin }], undefined, () => { throw new Error('no debía'); });
+    await sin.c.correr();
+    await sin.c.confirmar(true);
+    expect(sin.visto.at(-1)).toBe('terminó');
+    const pagina = readFileSync(new URL('./qaPagina.ts', import.meta.url), 'utf8');
+    expect(pagina).toContain('paso: datos.paso, confirma: { id, coincide } })');
   });
 
   it('al recargar, una corrida en curso sigue a la vista; el resultado de antes no se abre solo', async () => {

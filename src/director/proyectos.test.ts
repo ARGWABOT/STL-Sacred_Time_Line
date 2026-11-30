@@ -181,6 +181,11 @@ describe('«Quitarlo de este Studio» (pd_quitar_en_pantalla): toda su memoria s
       writeFileSync(join(estudio, '.revisiones', n), '{}\n');
     mkdirSync(join(estudio, '.estudio', 'lectura', nombre), { recursive: true });
     writeFileSync(join(estudio, '.estudio', 'lectura', nombre, 'titular.json'), '{}');
+    // Sus corridas de «Auto-run», con sus capturas (pd_auto_qa)
+    for (const p of [nombre, 'otro']) {
+      mkdirSync(join(estudio, '.estudio', 'auto', p, 'a1'), { recursive: true });
+      writeFileSync(join(estudio, '.estudio', 'auto', p, 'a1', '01-captura.png'), '');
+    }
     writeFileSync(join(estudio, '.estudio', 'bitacora.jsonl'), `${JSON.stringify({ cuando: 'a', quien: 'Laura', que: 'x', desde: 'y', proyecto: nombre })}\n${JSON.stringify({ cuando: 'b', quien: 'Laura', que: 'z', desde: 'y', proyecto: 'otro' })}\n`);
     await guardarCuentaGit(estudio, nombre, 'laura-gh');
     await guardarHuella(estudio, nombre);
@@ -225,7 +230,7 @@ describe('«Quitarlo de este Studio» (pd_quitar_en_pantalla): toda su memoria s
     expect(lista).toMatchObject({ repo: dir, memoria: true, rama: true, exclusion: true, remota: null, lineasDelStudio: 1 });
     expect(lista.lineas).toEqual([{ archivo: 'CLAUDE.md', lineas: ['Antes de cada tarea: node C:/STL/tools/director/estado.ts --proyecto x (su memoria en `.stl/`).'] }]);
     expect(lista.local).toEqual(['repositorio', 'cuentaGit', 'huella']);
-    expect(lista.registros.sort()).toEqual(['.estudio/lectura/tienda/', '.revisiones/tienda-2026-11-10T10-00-00-000Z.encargos.json', '.revisiones/tienda-2026-11-10T10-00-00-000Z.log', '.revisiones/tienda-urgencia-2026-11-10T11-00-00-000Z.log']);
+    expect(lista.registros.sort()).toEqual(['.estudio/auto/tienda/', '.estudio/lectura/tienda/', '.revisiones/tienda-2026-11-10T10-00-00-000Z.encargos.json', '.revisiones/tienda-2026-11-10T10-00-00-000Z.log', '.revisiones/tienda-urgencia-2026-11-10T11-00-00-000Z.log']);
     const r = await quitarProyecto(estudio, 'tienda', { idioma: 'en', comprobarCuenta: () => { throw new Error('sin copia en GitHub no se pregunta'); } });
     expect(r.quedo).toEqual([]);
     expect(r.despues).toBe('lista');
@@ -248,6 +253,7 @@ describe('«Quitarlo de este Studio» (pd_quitar_en_pantalla): toda su memoria s
     expect(l).toEqual({ activo: null, repositorios: { otro: join(estudio, 'repos', 'otro') } });
     expect(readdirSync(join(estudio, '.revisiones')).sort()).toEqual(['otro-2026-11-10T10-00-00-000Z.log', 'tienda-club-2026-11-10T10-00-00-000Z.log']);
     expect(existsSync(join(estudio, '.estudio', 'lectura', 'tienda'))).toBe(false);
+    expect(readdirSync(join(estudio, '.estudio', 'auto'))).toEqual(['otro']);
     expect(readFileSync(join(estudio, '.estudio', 'bitacora.jsonl'), 'utf-8')).not.toContain('"tienda"');
     expect(readFileSync(join(estudio, '.estudio', 'bitacora.jsonl'), 'utf-8')).toContain('"otro"');
     // Ya no está: otra vez no se puede, y entregarlo de nuevo empieza desde cero

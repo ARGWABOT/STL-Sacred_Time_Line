@@ -1,7 +1,8 @@
 // La página de la pestaña de QA, en el navegador (pd_pestana_qa; nmwplyqprtit, nmwpnvo38tit): «Tomar fotonota» congela la
 // vista, deja rayarla en rojo mientras se graba lo que se dice (capturaQa.ts › fotonota) y manda al Buzón del proyecto
 // el audio con sus fotos, ligado al paso que abrió la pestaña y a la página. Solo voz: la fotonota no lleva texto.
-// Y «Auto-run» (pd_auto_qa): empieza la corrida del paso, pregunta cómo va y lo pinta en su panel (autoPanel.ts).
+// Y «Auto-run» (pd_auto_qa): empieza la corrida del paso, pregunta cómo va, lo pinta en su panel (autoPanel.ts) y lleva al
+// servidor lo que la persona dice de las capturas.
 import { fotonota, congelarVista } from './capturaQa';
 import { enDatos } from './grabadora';
 import { ponerIdioma, t as tx } from './textos';
@@ -68,7 +69,8 @@ if (datos.auto && panel) {
     comoVa: () => pedir(),
     // Solo cuál paso: el guion lo toma el servidor del plan
     empezar: () => pedir({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ proyecto: datos.proyecto, mision: datos.mision, paso: datos.paso }) }),
-    pintar: (v) => poner(panelAuto(v, acciones)),
+    confirmar: (id, coincide) => pedir({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ proyecto: datos.proyecto, mision: datos.mision, paso: datos.paso, confirma: { id, coincide } }) }),
+    pintar: (v, aviso) => poner(panelAuto(v, acciones, aviso)),
     decir: (frase, falla) => poner(fraseAuto(frase, falla)),
     aLaVista: () => !panel.hidden,
     mostrar: () => (panel.hidden = false),
@@ -78,7 +80,9 @@ if (datos.auto && panel) {
   panel.querySelector('[data-qa-auto-cerrar]')?.addEventListener('click', () => (panel.hidden = true));
   contenido.addEventListener('click', (e) => {
     const x = e.target as HTMLElement;
-    if (x.closest('[data-qa-auto-otra]')) void corrida.correr();
+    const coincide = x.closest<HTMLElement>('[data-qa-auto-coincide]');
+    if (coincide) void corrida.confirmar(coincide.dataset.qaAutoCoincide === 'si');
+    else if (x.closest('[data-qa-auto-otra]')) void corrida.correr();
     else if (x instanceof HTMLImageElement) x.classList.toggle('grande');
   });
   void corrida.alCargar();

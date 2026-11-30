@@ -149,6 +149,7 @@ import { bandejaDelPaquete, copiarSalida, DIAS_FUERA_DEL_STUDIO, fueraDeHoy, ids
 import { historialDeDecisiones, lineaDeLaMedida, lineasDelHistorial, medidaPorRevision } from '../../src/director/historial.ts';
 import { leerLineasDeRevision } from '../../src/director/lineasDeRevision.ts';
 import { corridasEnLaBandeja, leerCorridas } from '../../src/director/corridasDePasos.ts';
+import { autoEnLaBandeja, carpetaDeCorrida, leerAuto } from '../../src/director/corridasDeAuto.ts';
 import { casosSinMision, COMO_ATENDER_LA_MEDICION, lineasDeCasosSinMision, lineasDeMedicion, type Corrida } from '../../src/director/corrida.ts';
 import { PROPUESTA_VERIFICAR_MEMORIA } from '../../src/director/memoriaDelProyecto.ts';
 import { metaCambiada, PROCEDIMIENTOS, procedimientosDeLaRevision } from '../../src/director/procedimientos.ts';
@@ -1465,6 +1466,8 @@ for (const m of entregas) {
   else if (sinMarcar.length) linea(`- Unmarked: ${pasos(sinMarcar)}. They did not use «No me salió»: the mission may have changed after it was delivered, or a mark was not saved. Check it before approving.`);
   // Cómo terminó cada orden que corrió desde sus pasos, y si el paso se marcó solo (pd_salida_guardada)
   for (const l of corridasEnLaBandeja(leerCorridas(raiz, id), m.id, { hechos: pasosMarcadosHoy(m, plan, estado), solos: estado.pasos?.[m.id]?.solos })) linea(l);
+  // Las capturas de sus guiones de «Auto-run», para compararlas (pd_auto_qa, trozo 5)
+  for (const l of autoEnLaBandeja(leerAuto(raiz, id), m, (c, archivo) => join(carpetaDeCorrida(raiz, c.proyecto, c.id), archivo))) linea(l);
   avisarPorComprobar(m);
 }
 if (entregadasDespues) linea(`\n(${entregadasDespues === 1 ? 'One mission was' : `${entregadasDespues} missions were`} delivered after this review started: ${entregadasDespues === 1 ? 'it waits' : 'they wait'} for the next one. Do not review ${entregadasDespues === 1 ? 'it' : 'them'} now.)`);

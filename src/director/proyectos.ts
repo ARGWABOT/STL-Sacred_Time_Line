@@ -992,7 +992,7 @@ export interface LoQueSeBorra {
   remota: { remoto: string; seBorra: boolean; orden: string } | null;
   /** Dentro de este Studio: lo que cuelga del proyecto en estudio.local.json. */
   local: LoLocalDeUnProyecto[];
-  /** Sus registros de revisión, con sus conversaciones (.revisiones), y lo que recorrió con la niebla (.estudio/lectura). */
+  /** Sus registros de revisión, con sus conversaciones (.revisiones), lo que recorrió con la niebla (.estudio/lectura) y sus corridas de «Auto-run» con sus capturas (.estudio/auto). */
   registros: string[];
   /** Cuántas líneas suyas hay en la historia de revisiones, sus resúmenes y la bitácora de este computador. */
   lineasDelStudio: number;
@@ -1138,6 +1138,7 @@ export async function queSeBorra(raiz: string, id: string): Promise<LoQueSeBorra
   const registros = existsSync(carpeta) ? (await readdir(carpeta)).filter((n) => esRegistroDe(n, id)).map((n) => `.revisiones/${n}`) : [];
   const lectura = join(raiz, '.estudio', 'lectura', id);
   if (existsSync(lectura)) registros.push(`.estudio/lectura/${id}/`);
+  if (existsSync(join(raiz, '.estudio', 'auto', id))) registros.push(`.estudio/auto/${id}/`);
   let lineasDelStudio = 0;
   for (const h of HISTORIAS) {
     const texto = await readFile(join(raiz, h), 'utf-8').catch(() => '');

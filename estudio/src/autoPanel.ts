@@ -2,7 +2,7 @@
 // idioma de la interfaz y puro: la acción de ahora con su página mientras corre y, al terminar, sus capturas con lo que cada
 // una debe mostrar, o por qué se detuvo. Quien corre el guion da un código y sus datos (autoQa.ts › FallaQa), y aquí se vuelve
 // una frase; lo que es para el director (`detalle`, `problema`) no se muestra. Que termine no dice que esté bien: eso se mira
-// en las capturas.
+// en las capturas, y la persona dice ahí mismo si muestran lo que deben (trozo 5): eso no marca el paso, queda para la revisión.
 import type { AccionQa, FallaQa } from '../../src/director/autoQa';
 import type { VistaDeAuto } from '../servidor/autoRun';
 import { t } from './textos';
@@ -30,8 +30,17 @@ export function textoDeAccion(a: AccionQa): string {
 const imagen = (tipo: 'jpeg' | 'png', base64: string | null, alt: string) =>
   base64 && /^[A-Za-z0-9+/]+=*$/.test(base64) ? `<img src="data:image/${tipo};base64,${base64}" alt="${esc(alt)}" title="${esc(t('qa.auto.ampliar'))}">` : '';
 
-/** El contenido del panel, según cómo va la corrida. */
-export function panelAuto(v: VistaDeAuto, acciones: AccionQa[]): string {
+/** Lo que la persona dice de las capturas, o por qué no hay qué decir (trozo 5). */
+function confirmacion(r: NonNullable<VistaDeAuto['resultado']>): string {
+  if (!r.id) return `<p class="qa-auto-falla">${esc(t('qa.auto.sinGuardar'))}</p>`;
+  if (!r.ok) return `<p>${esc(t('qa.auto.alDirector'))}</p>`;
+  const boton = (si: boolean) => `<button type="button" data-qa-auto-coincide="${si ? 'si' : 'no'}" aria-pressed="${r.coincide === si}">${esc(t(si ? 'qa.auto.si' : 'qa.auto.no'))}</button>`;
+  const dicho = r.coincide === undefined ? '' : `<p>${esc(t(r.coincide ? 'qa.auto.dijoSi' : 'qa.auto.dijoNo'))}</p>`;
+  return `<p>${esc(t('qa.auto.coinciden'))}</p><p class="qa-auto-responde">${boton(true)}${boton(false)}</p>${dicho}`;
+}
+
+/** El contenido del panel, según cómo va la corrida. `aviso`: por qué no se guardó lo que dijo la persona. */
+export function panelAuto(v: VistaDeAuto, acciones: AccionQa[], aviso = ''): string {
   const cual = (n: number) => (acciones[n - 1] ? textoDeAccion(acciones[n - 1]) : '');
   if (v.corriendo || !v.resultado) {
     return `<p>${esc(v.accion ? t('qa.auto.accion', { n: v.accion, total: v.total, que: cual(v.accion) }) : t('qa.auto.abriendo'))}</p>${imagen('jpeg', v.foto, t('qa.auto.ahora'))}`;
@@ -42,7 +51,7 @@ export function panelAuto(v: VistaDeAuto, acciones: AccionQa[]): string {
   const quedo = falla ? imagen('jpeg', v.foto, t('qa.auto.quedo')) : '';
   return `<p${falla ? ' class="qa-auto-falla"' : ''}>${esc(fin)}</p>${quedo ? `<figure>${quedo}<figcaption>${esc(t('qa.auto.quedo'))}</figcaption></figure>` : ''}${capturas
     .map((c, i) => `<figure>${imagen('png', c.imagen, t('qa.auto.captura', { n: i + 1 }))}<figcaption>${esc(t('qa.auto.espera', { espera: c.espera }))}</figcaption></figure>`)
-    .join('')}<button type="button" data-qa-auto-otra>${esc(t('qa.auto.otraVez'))}</button>`;
+    .join('')}${confirmacion(v.resultado)}${aviso ? fraseAuto(aviso) : ''}<button type="button" data-qa-auto-otra>${esc(t('qa.auto.otraVez'))}</button>`;
 }
 
 /** Una frase sola en el panel: por qué no se pudo o, sin falla, qué pasa. */
@@ -58,8 +67,8 @@ const SIN_RESPUESTA = 15;
 
 /** La corrida del paso, vista desde la pestaña: empezarla, preguntar cómo va y mostrarla. Lo del navegador se lo dan. */
 export function corridaAuto(o: {
-  comoVa: () => Promise<Respuesta>; empezar: () => Promise<Respuesta>;
-  pintar: (v: VistaDeAuto) => void; decir: (frase: string, falla?: boolean) => void;
+  comoVa: () => Promise<Respuesta>; empezar: () => Promise<Respuesta>; confirmar: (id: string, coincide: boolean) => Promise<Respuesta>;
+  pintar: (v: VistaDeAuto, aviso?: string) => void; decir: (frase: string, falla?: boolean) => void;
   aLaVista: () => boolean; mostrar: () => void; pausa: (ms: number) => Promise<unknown>;
 }) {
   let vista: VistaDeAuto | null = null;
@@ -99,6 +108,18 @@ export function corridaAuto(o: {
   };
   return {
     correr,
+    /** Lo que dice de las capturas: se guarda, y si no se pudo se dice sin quitarlas de la vista. */
+    async confirmar(coincide: boolean) {
+      const de = vista;
+      const id = de?.resultado?.id;
+      if (!de || !id || pidiendo || de.resultado?.coincide === coincide) return;
+      pidiendo = true;
+      const r = await o.confirmar(id, coincide);
+      pidiendo = false;
+      if ('error' in r || !r.vista) return o.pintar(de, 'error' in r ? r.error : t('qa.auto.yaNo'));
+      vista = r.vista;
+      o.pintar(vista);
+    },
     /** El botón: si hay una corrida o un resultado que se cerró, lo vuelve a mostrar; si no, corre. */
     async oprimir() {
       if (!vista || o.aLaVista()) return correr();

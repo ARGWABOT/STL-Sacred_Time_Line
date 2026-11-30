@@ -2768,7 +2768,8 @@ export function servidorDirector(): Plugin {
             return res.end();
           }
           // «Auto-run» (pd_auto_qa, trozo 4; autoRun.ts): corre el guion del paso de una misión abierta (POST) o da lo que se ve
-          // de esa corrida (GET). El guion y la dirección salen del plan, nunca de la petición, con los candados de «/atajo»
+          // de esa corrida (GET). El guion y la dirección salen del plan, nunca de la petición, con los candados de «/atajo».
+          // Con `confirma` (POST), no corre nada: anota lo que la persona dice de las capturas de la última corrida
           if (ruta === '/auto' && (req.method === 'POST' || req.method === 'GET')) {
             const cuerpo = req.method === 'POST' ? await leerCuerpo(req) : null;
             const q = new URL(req.url ?? '', 'http://localhost').searchParams;
@@ -2781,12 +2782,19 @@ export function servidorDirector(): Plugin {
             if (deOtro) return responder(res, 409, { error: t('servidor.api.proyectoNoEsElActivo', { otro: deOtro, activo: id }) });
             const yo = await leerIdentidad(raiz, id);
             if (!yo.rol) return responder(res, 403, { error: yo.problema ?? t('servidor.api.estudioNoSabeQuien') });
+            // Lo que la persona dice de las capturas (trozo 5): queda con su corrida, para la revisión
+            const dice = cuerpo.confirma as { id?: unknown; coincide?: unknown } | null | undefined;
+            if (dice) {
+              const no = autoRun.confirmar({ de, id: dice.id, coincide: dice.coincide, direccion: req.socket.remoteAddress, raiz });
+              if (no) return responder(res, no === 'deAfuera' ? 403 : 409, { error: t(no === 'deAfuera' ? 'servidor.api.atajo.deAfuera' : 'servidor.api.auto.sinCorrida') });
+              return responder(res, 200, { vista: autoRun.vista(de, req.socket.remoteAddress) });
+            }
             const plan = await leerPlan(id);
             const m = misionesAbiertas(plan, (await leerEstado(id, yo.rol, await leerProyecto(id))).estado, yo.rol).find((x) => x.id === de.mision);
             const p = m?.pasos[de.paso];
             if (!p || typeof p === 'string') return responder(res, 400, { error: t('servidor.api.pasoYaNoEsta') });
             const repo = await leerRutaRepositorio(raiz, id);
-            const falla = autoRun.empezar({ de, auto: p.auto, atajo: p.atajo, direccion: req.socket.remoteAddress, interruptor: !!repo && existsSync(join(repo, INTERRUPTOR_PUERTA)), carpeta: join(raiz, '.estudio', 'auto') });
+            const falla = autoRun.empezar({ de, auto: p.auto, atajo: p.atajo, direccion: req.socket.remoteAddress, interruptor: !!repo && existsSync(join(repo, INTERRUPTOR_PUERTA)), raiz });
             if (falla) return responder(res, falla === 'deAfuera' ? 403 : falla === 'ocupado' ? 409 : 400, { error: t(falla === 'sinGuion' || falla === 'ocupado' ? `servidor.api.auto.${falla}` : `servidor.api.atajo.${falla}`) });
             return responder(res, 200, { vista: autoRun.vista(de, req.socket.remoteAddress) });
           }

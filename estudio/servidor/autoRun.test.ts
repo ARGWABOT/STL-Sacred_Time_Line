@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { navegadorDeAqui } from '../../tools/director/reproducirQa.ts';
+import { carpetaDeCorrida, leerAuto } from '../../src/director/corridasDeAuto.ts';
 import { AutoRun } from './autoRun.ts';
 
 const navegador = navegadorDeAqui();
@@ -34,7 +35,7 @@ afterAll(() => {
   rmSync(carpeta, { recursive: true, force: true });
 });
 
-const base = () => ({ de, auto: auto as unknown, atajo: atajo as unknown, direccion: '127.0.0.1' as string | undefined, interruptor: true, carpeta, navegador });
+const base = () => ({ de, auto: auto as unknown, atajo: atajo as unknown, direccion: '127.0.0.1' as string | undefined, interruptor: true, raiz: carpeta, navegador });
 const terminada = async (a: AutoRun) => {
   for (let i = 0; i < 400; i++) {
     const v = a.vista(de, '::1');
@@ -60,6 +61,10 @@ describe('los candados de «Auto-run»', () => {
     const a = new AutoRun();
     expect(a.empezar({ ...base(), navegador: null })).toBeNull();
     expect((await terminada(a)).resultado).toMatchObject({ ok: false, falla: { accion: 0, codigo: 'sinNavegador' } });
+    // También la que no empezó queda para la revisión
+    const guardada = leerAuto(carpeta, 'tienda').at(-1)!;
+    expect(guardada).toMatchObject({ mision: 't_a', paso: 0, ok: false, capturas: [], falla: { codigo: 'sinNavegador' } });
+    expect(guardada.fin).not.toBeNull();
     expect(a.empezar({ ...base(), navegador: null })).toBeNull();
     await terminada(a);
   });
@@ -69,6 +74,9 @@ describe('los candados de «Auto-run»', () => {
     const ruta = api.slice(api.indexOf("if (ruta === '/auto'"), api.indexOf("if (ruta === '/qa/nota'"));
     for (const x of ['leerPlan(id)', 'misionesAbiertas(', 'req.socket.remoteAddress', 'INTERRUPTOR_PUERTA', 'yo.rol', 'p.auto', 'p.atajo']) expect(ruta, x).toContain(x);
     expect(ruta).not.toMatch(/cuerpo\.(auto|guion|atajo|url)/);
+    // Lo que dice la persona de las capturas va con su candado, y no corre nada
+    expect(ruta.indexOf('yo.rol')).toBeLessThan(ruta.indexOf('autoRun.confirmar('));
+    expect(ruta.indexOf('autoRun.confirmar(')).toBeLessThan(ruta.indexOf('autoRun.empezar('));
   });
 });
 
@@ -86,6 +94,18 @@ describe.skipIf(!navegador)('una corrida de verdad', () => {
     expect(Buffer.from(v.resultado!.capturas[0].imagen, 'base64').subarray(1, 4).toString()).toBe('PNG');
     expect(visitas.find((x) => x.startsWith('/__stl/puerta?'))).toContain('rol=gerente');
     expect(visitas).toContain('/__stl/puerta/salir');
+    // Queda guardada con sus capturas, y lo que dice la persona, solo de esa corrida y desde este computador (trozo 5)
+    const id = v.resultado!.id!;
+    const guardada = () => leerAuto(carpeta, 'tienda').find((c) => c.id === id)!;
+    expect(guardada()).toMatchObject({ ok: true, guion: auto, capturas: [{ accion: 4, espera: 'The order is saved.', archivo: '04-captura.png' }] });
+    expect(readFileSync(join(carpetaDeCorrida(carpeta, 'tienda', id), '04-captura.png')).toString('base64')).toBe(v.resultado!.capturas[0].imagen);
+    const dice = { de, id: id as unknown, coincide: true as unknown, direccion: '127.0.0.1' as string | undefined, raiz: carpeta };
+    expect(a.confirmar({ ...dice, direccion: '192.168.1.20' })).toBe('deAfuera');
+    for (const malo of [{ id: 'otra' }, { coincide: 'si' }, { de: { ...de, paso: 1 } }]) expect(a.confirmar({ ...dice, ...malo })).toBe('sinCorrida');
+    expect(guardada().persona).toBeUndefined();
+    expect(a.confirmar(dice)).toBeNull();
+    expect(guardada().persona).toMatchObject({ coincide: true });
+    expect(a.vista(de, '127.0.0.1')).toMatchObject({ resultado: { coincide: true } });
   }, 60_000);
 
   it('una puerta que no abre la sesión lo dice, sin correr el guion', async () => {

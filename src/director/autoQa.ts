@@ -1,8 +1,8 @@
 /**
  * El guion de «Auto-run» (pedido pd_auto_qa, nota nmwzmdf32tit; adelantado por nmx0tiv8utit): lo que el Studio hará por la
  * persona en la aplicación del proyecto, en la pestaña de QA, para comprobar un paso. Aquí, lo puro: el formato y su
- * validación; lo corre tools/director/reproducirQa.ts, con el botón «Auto-run» de la pestaña de QA. plan-formats.md aún no lo
- * nombra: llega con el trozo 5, en que el director compara las capturas.
+ * validación; lo corre tools/director/reproducirQa.ts, con el botón «Auto-run» de la pestaña de QA, y lo que deja cada corrida
+ * lo guarda corridasDeAuto.ts para que el director compare las capturas. Cómo se escribe: plan-formats.md › «The script of a step».
  *
  * Es una lista cerrada de acciones, sin código de ninguna clase: ir a una ruta de la misma aplicación, oprimir, escribir,
  * esperar y capturar. Lo que se oprime o se llena se dice por su nombre a la vista, nunca por un selector ni un guion de
