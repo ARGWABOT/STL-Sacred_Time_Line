@@ -460,6 +460,9 @@ const FUERA = [
   'p.entrega',
   // El atajo de un paso y su aviso «Arranca primero…» son del Studio, no del modelo (nmwk44fvxtit)
   '.atajo-paso',
+  // El veredicto de la última corrida de «Auto-run» del paso lo dice el Studio, de lo guardado, y llega después de pintar el
+  // paso (pd_auto_hazlo_tu): no es del modelo ni se lee con la voz del paso
+  '.veredicto-auto',
   // Lo que dice la orden de terminal de un paso al correrla aquí (ordenOculta.ts › htmlDelPaso: «Corriendo…», «Listo», la
   // pregunta de la primera vez, la línea crítica) es del Studio y vive en el paso solo mientras corre. Como estaba dentro de
   // la tarjeta y no en esta lista, se leía con ella: el texto que sonaba (con la corrida) no era el preparado (sin ella), la
