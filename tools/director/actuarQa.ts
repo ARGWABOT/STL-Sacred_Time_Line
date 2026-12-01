@@ -65,8 +65,11 @@ function elDelGuion<T>(vistos: T[], en: ObjetivoQa): { uno: T } | { falla: Falla
   return en.numero <= vistos.length ? { uno: vistos[en.numero - 1] } : { falla: new FallaDelGuion('numeroDeMas', { ...cual, numero: en.numero, cuantos: vistos.length }) };
 }
 
-/** `sigue`: se detiene si la página salió de la aplicación (lanza). */
-export function actuar(orden: OrdenDelNavegador, sigue: () => void) {
+/** Lo que la marca se deja ver en su punto antes de oprimir, para quien mira. */
+const MARCA_MS = 400;
+
+/** `sigue`: se detiene si la página salió de la aplicación (lanza). `alOprimir`: el punto, como parte de la página a la vista. */
+export function actuar(orden: OrdenDelNavegador, sigue: () => void, alOprimir?: (p: { x: number; y: number }) => void) {
   /** Un clic o una tecla. Si con él la página se detuvo (una ventana nueva la deja esperando), no espera su respuesta. */
   const tocar = async (metodo: string, params: Record<string, unknown>) => {
     let listo = false;
@@ -123,7 +126,18 @@ export function actuar(orden: OrdenDelNavegador, sigue: () => void) {
 
   const oprimirlo = async (n: Encontrado, en: ObjetivoQa) => {
     const cual = { que: en.que, nombre: en.nombre };
+    const marcar = (q: { x: number; y: number } | null, w: { clientWidth: number; clientHeight: number }) => {
+      if (q && q.x >= 0 && q.y >= 0 && q.x < w.clientWidth && q.y < w.clientHeight) alOprimir?.({ x: q.x / w.clientWidth, y: q.y / w.clientHeight });
+    };
+    if (alOprimir) {
+      // La marca se ve un momento antes del clic; después se vuelve a mirar todo, así que los candados valen al oprimir
+      const antes = await centro(n);
+      marcar(antes, (await orden('Page.getLayoutMetrics')).cssLayoutViewport);
+      await pausa(MARCA_MS);
+      sigue();
+    }
     const p = await centro(n);
+    // Después de centro, que pudo bajar la página: pageX y pageY son los de ahora
     const { cssLayoutViewport: v } = await orden('Page.getLayoutMetrics');
     if (!p || p.x < 0 || p.y < 0 || p.x >= v.clientWidth || p.y >= v.clientHeight) throw new FallaDelGuion('fueraDeVista', cual);
     // Lo que de verdad recibe el clic en ese punto: el objetivo o algo de adentro (de un texto, el elemento que lo lleva)
@@ -140,7 +154,8 @@ export function actuar(orden: OrdenDelNavegador, sigue: () => void) {
       if (!(en.que === 'texto' && (encima.children ?? []).some((h: any) => suyos.has(h.backendNodeId)))) throw new FallaDelGuion('tapado', cual);
     }
     sigue();
-    const raton = (type: string, extra: Record<string, unknown> = {}) => tocar('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, ...extra });
+    marcar(p, v);
+    const raton =(type: string, extra: Record<string, unknown> = {}) => tocar('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, ...extra });
     await raton('mouseMoved');
     await raton('mousePressed', { button: 'left', buttons: 1, clickCount: 1 });
     await raton('mouseReleased', { button: 'left', clickCount: 1 });

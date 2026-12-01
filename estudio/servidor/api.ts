@@ -2724,7 +2724,7 @@ export function servidorDirector(): Plugin {
                 nota: t('qa.nota'), captura: t('qa.captura'), volver: t('qa.volver'),
                 plegar: t('qa.plegar'), desplegar: t('qa.desplegar'), mover: t('qa.mover'),
                 dispositivos: t('qa.dispositivos'), escritorio: t('qa.disp.escritorio'), tableta: t('qa.disp.tableta'), telefono: t('qa.disp.telefono'), avisoDispositivo: t('qa.avisoDispositivo'),
-                auto: t('qa.auto'), autoAyuda: t('qa.auto.ayuda'), autoCerrar: t('qa.auto.cerrar'),
+                auto: t('qa.auto'), autoAyuda: t('qa.auto.ayuda'), autoCerrar: t('qa.auto.cerrar'), autoCerrarVista: t('qa.auto.cerrarVista'), autoAhora: t('qa.auto.ahora'),
               },
               ...(esDispositivoQa(dispositivoDelPaso) ? { dispositivo: dispositivoDelPaso } : {}),
               // «Auto-run», solo con un guion que valga (pd_auto_qa)
@@ -2776,7 +2776,9 @@ export function servidorDirector(): Plugin {
             const q = new URL(req.url ?? '', 'http://localhost').searchParams;
             const de = { proyecto: cuerpo ? id : (q.get('proyecto') ?? id), mision: String(cuerpo ? (cuerpo.mision ?? '') : (q.get('mision') ?? '')), paso: Number(cuerpo ? cuerpo.paso : q.get('paso')) };
             if (!cuerpo) {
-              const vista = autoRun.vista(de, req.socket.remoteAddress);
+              // Con lo último que vio la pestaña, espera lo que sigue: la vista en vivo (pr_auto_in_place)
+              const desde = Number(q.get('desde') ?? NaN);
+              const vista = await autoRun.siguiente(de, req.socket.remoteAddress, Number.isInteger(desde) ? desde : null);
               return vista === 'deAfuera' ? responder(res, 403, { error: t('servidor.api.atajo.deAfuera') }) : responder(res, 200, { vista });
             }
             const deOtro = proyectoDeOtro(cuerpo, id);
@@ -2788,7 +2790,11 @@ export function servidorDirector(): Plugin {
             const p = m?.pasos[de.paso];
             if (!p || typeof p === 'string') return responder(res, 400, { error: t('servidor.api.pasoYaNoEsta') });
             const repo = await leerRutaRepositorio(raiz, id);
-            const falla = autoRun.empezar({ de, auto: p.auto, atajo: p.atajo, pagina: paginaDelGuion(p, plan.paginasPublicadas), direccion: req.socket.remoteAddress, interruptor: !!repo && existsSync(join(repo, INTERRUPTOR_PUERTA)), raiz });
+            // La vista en que corre la dice el paso, en el plan: sin ella, la de escritorio de siempre
+            const dispositivo = p.atajo?.dispositivo ?? p.ir?.dispositivo;
+            const tamano = esDispositivoQa(dispositivo) ? TAMANOS_QA[dispositivo] : null;
+            const pantalla = tamano && esDispositivoQa(dispositivo) ? { dispositivo, ...tamano } : undefined;
+            const falla = autoRun.empezar({ de, auto: p.auto, atajo: p.atajo, pagina: paginaDelGuion(p, plan.paginasPublicadas), direccion: req.socket.remoteAddress, interruptor: !!repo && existsSync(join(repo, INTERRUPTOR_PUERTA)), raiz, pantalla });
             if (falla) return responder(res, falla === 'deAfuera' ? 403 : falla === 'ocupado' ? 409 : 400, { error: t(falla === 'sinGuion' || falla === 'ocupado' ? `servidor.api.auto.${falla}` : `servidor.api.atajo.${falla}`) });
             return responder(res, 200, { vista: autoRun.vista(de, req.socket.remoteAddress) });
           }

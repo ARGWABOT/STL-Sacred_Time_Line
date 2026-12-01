@@ -184,6 +184,27 @@ describe.skipIf(!navegador)('reproducido en el navegador de este computador', ()
     expect(guardados).toEqual([]);
   }, 120_000);
 
+  it('la vista en vivo: cuadros de la página mientras corre, y el punto de cada clic antes de oprimir, como parte de lo que se ve (pr_auto_in_place)', async () => {
+    const fotos: string[] = [];
+    const puntos: { x: number; y: number }[] = [];
+    let medida = { ancho: 0, alto: 0 };
+    const r = await reproducirGuion({
+      guion: [{ hace: 'ir', ruta: '/formulario' }, boton('New Order'), ve('botón true'), boton('Far'), ve('lejos'), fin], atajo, carpeta: join(carpeta, 'vivo'),
+      alVer: (f) => void fotos.push(f), alOprimir: (p) => void puntos.push(p), alMedir: (t) => (medida = t), pantalla: { ancho: 820, alto: 1180 },
+    });
+    expect(r.falla).toBeUndefined();
+    expect(fotos.length).toBeGreaterThan(1);
+    expect(Buffer.from(fotos[0], 'base64').subarray(0, 2).toString('hex')).toBe('ffd8');
+    expect(medida).toEqual({ ancho: 820, alto: 1180 });
+    expect(puntos.length).toBeGreaterThanOrEqual(2);
+    for (const p of puntos) for (const x of [p.x, p.y]) expect(x >= 0 && x < 1).toBe(true);
+    // El de abajo quedó a la vista antes de oprimirlo: su punto es otro
+    expect(puntos.at(-1)).not.toEqual(puntos[0]);
+    // Los candados siguen al oprimir: lo tapado no se oprime, con vista o sin ella
+    const tapado = await reproducirGuion({ guion: [{ hace: 'ir', ruta: '/formulario' }, boton('Covered'), fin], atajo, carpeta: join(carpeta, 'vivo2'), alOprimir: () => {} });
+    expect(tapado.falla).toMatchObject({ accion: 2, codigo: 'tapado' });
+  }, 60_000);
+
   it('un aviso de la página no deja el guion esperando', async () => {
     const r = await reproducirGuion({ guion: [{ hace: 'ir', ruta: '/aviso' }, { hace: 'esperar', ve: 'Pasó el aviso', segundos: 5 }, fin], atajo, carpeta: join(carpeta, 'a') });
     expect(r.falla).toBeUndefined();

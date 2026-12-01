@@ -105,9 +105,32 @@ describe.skipIf(!navegador)('una corrida de verdad', () => {
     expect(a.empezar({ ...base(), de: { ...de, paso: 1 } })).toBe('ocupado');
     expect(a.vista(de, '127.0.0.1')).toMatchObject({ corriendo: true, total: 4, resultado: null });
     expect(a.vista({ ...de, paso: 1 }, '127.0.0.1')).toBeNull();
+    // La pestaña pregunta por lo que sigue a lo que ya vio: la vista en vivo, con la marca del botón y el tamaño (pr_auto_in_place)
+    const marcas: unknown[] = [];
+    let desde: number | null = null;
+    let cuadros = 0;
+    for (let i = 0; i < 500; i++) {
+      const s = await a.siguiente(de, '::1', desde);
+      if (!s || s === 'deAfuera') throw new Error('se perdió la vista');
+      desde = s.n;
+      if (s.foto) cuadros++;
+      if (s.marca) marcas.push([s.accion, s.marca, s.tamano]);
+      if (!s.corriendo) break;
+    }
+    expect(cuadros).toBeGreaterThan(2);
+    const [accion, marca, tamano] = marcas[0] as [number, { x: number; y: number }, { ancho: number; alto: number }];
+    expect(accion).toBe(2);
+    // El botón está arriba a la izquierda, con su tamaño de siempre, en la ventana de siempre (1440 menos su marco, si tiene)
+    expect(tamano.ancho).toBeGreaterThan(1350);
+    expect(marca.x * tamano.ancho).toBeGreaterThan(8);
+    expect(marca.x * tamano.ancho).toBeLessThan(80);
+    expect(marca.y * tamano.alto).toBeGreaterThan(20);
+    expect(marca.y * tamano.alto).toBeLessThan(100);
+    expect(await a.siguiente(de, '192.168.1.20', desde)).toBe('deAfuera');
+    expect(await a.siguiente({ ...de, paso: 1 }, '::1', null)).toBeNull();
     const v = await terminada(a);
     expect(v.resultado?.falla).toBeUndefined();
-    expect(v).toMatchObject({ corriendo: false, accion: 4, resultado: { ok: true } });
+    expect(v).toMatchObject({ corriendo: false, accion: 4, resultado: { ok: true }, marca: null, dispositivo: 'escritorio' });
     expect(Buffer.from(v.foto ?? '', 'base64').subarray(0, 2).toString('hex')).toBe('ffd8');
     expect(visitas.find((x) => x.startsWith('/__stl/puerta?'))).toContain('rol=gerente');
     expect(visitas).toContain('/__stl/puerta/salir');
@@ -135,6 +158,25 @@ describe.skipIf(!navegador)('una corrida de verdad', () => {
     expect(demoradas.length).toBe(antes + 1);
     expect(empezo).toBeGreaterThanOrEqual(demoradas.at(-1)!);
     expect((await terminada(a)).resultado).toMatchObject({ ok: true });
+  }, 60_000);
+
+  it('un paso que nombra un teléfono corre en su pantalla, y sin nada nuevo la pregunta responde sin foto (pr_auto_in_place)', async () => {
+    const a = new AutoRun();
+    const quieto = [{ hace: 'esperar', ve: 'Never there', segundos: 4 }, { hace: 'captura', espera: 'x' }];
+    expect(a.empezar({ ...base(), auto: quieto, pantalla: { dispositivo: 'telefono', ancho: 390, alto: 844 } })).toBeNull();
+    let desde: number | null = null;
+    let sinFoto = 0;
+    let ultima: unknown = null;
+    for (let i = 0; i < 300; i++) {
+      const s = await a.siguiente(de, '::1', desde);
+      if (!s || s === 'deAfuera') throw new Error('se perdió la vista');
+      if (s.n === desde && s.corriendo && !s.foto) sinFoto++;
+      desde = s.n;
+      ultima = s;
+      if (!s.corriendo) break;
+    }
+    expect(ultima).toMatchObject({ corriendo: false, dispositivo: 'telefono', tamano: { ancho: 390, alto: 844 }, resultado: { ok: false, falla: { codigo: 'noSeVio' } } });
+    expect(sinFoto).toBeGreaterThan(0);
   }, 60_000);
 
   it('una puerta que no abre la sesión lo dice, sin correr el guion', async () => {

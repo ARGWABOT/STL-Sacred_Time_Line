@@ -6,7 +6,7 @@ import { BORDE_QA, CABECERAS_QA, claveDirectorQa, claveEstacionQa, conEstacion, 
 import { barraDeCaptura, dibujarTrazo, fotoAlEnviar, GROSORES, ROJO } from './capturaQa';
 import type { AccionQa } from '../../src/director/autoQa';
 import type { VistaDeAuto } from '../servidor/autoRun';
-import { corridaAuto, esperaDeLaPagina, fraseAuto, panelAuto, textoDeAccion } from './autoPanel';
+import { corridaAuto, esperaDeLaPagina, estiloDeLaMarca, estiloDeLaVista, fotoDeAuto, fraseAuto, lineaDeAuto, panelAuto, textoDeAccion } from './autoPanel';
 import { ponerIdioma } from './textos';
 import { arranqueDeLaCuenta } from './precargaCierre';
 
@@ -64,7 +64,7 @@ describe('la pestaña de QA de cada proyecto (pd_pestana_qa)', () => {
 });
 
 describe('la pestaña de QA: el director flotante y su nota, con el diálogo del Studio (pd_pestana_qa)', () => {
-  const tx = { paso: 'Step 2 of «See it»', nota: 'Note', captura: 'Take a photo note', volver: 'Back to my mission', plegar: 'Fold', desplegar: 'Unfold', mover: 'Drag', dispositivos: 'View as', escritorio: 'Desktop', tableta: 'Tablet', telefono: 'Phone', avisoDispositivo: 'Only the size', auto: 'Auto-run', autoAyuda: 'Plays the step', autoCerrar: 'Close' };
+  const tx = { paso: 'Step 2 of «See it»', nota: 'Note', captura: 'Take a photo note', volver: 'Back to my mission', plegar: 'Fold', desplegar: 'Unfold', mover: 'Drag', dispositivos: 'View as', escritorio: 'Desktop', tableta: 'Tablet', telefono: 'Phone', avisoDispositivo: 'Only the size', auto: 'Auto-run', autoAyuda: 'Plays the step', autoCerrar: 'Close', autoCerrarVista: 'See my page', autoAhora: 'The app, right now' };
   const director = { proyecto: 'app', mision: 't_ver', paso: 1, textos: tx };
   const leer = (r: string) => readFileSync(new URL(r, import.meta.url), 'utf8');
 
@@ -413,10 +413,10 @@ describe('la pestaña de QA: el director flotante y su nota, con el diálogo del
 
 describe('«Auto-run» en la pestaña de QA (pd_auto_qa, trozo 4)', () => {
   afterEach(() => ponerIdioma('es'));
-  const tx = { paso: 'Step 2', nota: 'Note', captura: 'Take a photo note', volver: 'Back to my mission', plegar: 'Fold', desplegar: 'Unfold', mover: 'Drag', dispositivos: 'View as', escritorio: 'Desktop', tableta: 'Tablet', telefono: 'Phone', avisoDispositivo: 'Only the size', auto: 'Auto-run', autoAyuda: 'Plays the step', autoCerrar: 'Close' };
+  const tx = { paso: 'Step 2', nota: 'Note', captura: 'Take a photo note', volver: 'Back to my mission', plegar: 'Fold', desplegar: 'Unfold', mover: 'Drag', dispositivos: 'View as', escritorio: 'Desktop', tableta: 'Tablet', telefono: 'Phone', avisoDispositivo: 'Only the size', auto: 'Auto-run', autoAyuda: 'Plays the step', autoCerrar: 'Close', autoCerrarVista: 'See my page', autoAhora: 'The app, right now' };
   const auto: AccionQa[] = [{ hace: 'ir', ruta: '/orders' }, { hace: 'clic', en: { que: 'boton', nombre: 'Save' } }, { hace: 'captura', espera: 'The order <b>is</b> first.' }];
   const director = { proyecto: 'app', mision: 't_ver', paso: 1, textos: tx };
-  const va = (x: Partial<VistaDeAuto> = {}): VistaDeAuto => ({ corriendo: true, accion: 2, total: 3, foto: 'abcd', resultado: null, ...x });
+  const va = (x: Partial<VistaDeAuto> = {}): VistaDeAuto => ({ corriendo: true, accion: 2, total: 3, foto: 'abcd', resultado: null, marca: null, tamano: { ancho: 1440, alto: 900 }, dispositivo: 'escritorio', n: 1, ...x });
 
   it('sin guion no hay botón ni panel; con él, el botón va en el director y el panel dentro de la ventana, con su barra', () => {
     const sin = directorFlotante(director);
@@ -449,10 +449,42 @@ describe('«Auto-run» en la pestaña de QA (pd_auto_qa, trozo 4)', () => {
     expect(RUTA_AUTO).toBe('/__estudio/director/auto');
   });
 
-  it('mientras corre, la acción de ahora en palabras y su página; al final, que terminó o por qué se detuvo, y el botón a la misión, sin preguntar nada (nmx3p7n8btit)', () => {
+  it('mientras corre, la página del navegador aparte ocupa el lugar de la página, con su línea y la marca de donde oprime (pr_auto_in_place)', () => {
     ponerIdioma('en');
-    expect(panelAuto(va({ accion: 0, foto: null }), auto)).toBe('<p>Opening the app…</p>');
-    expect(panelAuto(va(), auto)).toContain('<p>Action 2 of 3: press the button «Save»</p><img src="data:image/jpeg;base64,abcd" alt="The app, right now"');
+    expect(lineaDeAuto(va({ accion: 0 }), auto, 'escritorio')).toBe('Opening the app…');
+    expect(lineaDeAuto(va(), auto, 'escritorio')).toBe('Auto-run is playing: action 2 of 3 · press the button «Save»');
+    // Corre en la vista que dice el paso: si la persona mira en otra, la línea lo dice
+    expect(lineaDeAuto(va(), auto, 'telefono')).toBe('Auto-run is playing: action 2 of 3 · press the button «Save» · in desktop view');
+    expect(lineaDeAuto(va({ dispositivo: 'telefono' }), auto, 'telefono')).not.toContain('view');
+    // Mientras corre, el panel no tiene nada: no hay una segunda pantalla pequeña
+    expect(panelAuto(va(), auto)).toBe('');
+    expect(fotoDeAuto('abcd')).toBe('data:image/jpeg;base64,abcd');
+    for (const x of [null, '', '"><script>']) expect(fotoDeAuto(x)).toBeNull();
+    // Entera y lo más grande que quepa, con su proporción; una tableta o un teléfono, no más allá de su tamaño real
+    expect(estiloDeLaVista(va())).toBe('aspect-ratio:1440/900;width:min(100cqw, calc(100cqh * 1440 / 900))');
+    expect(estiloDeLaVista(va({ dispositivo: 'telefono', tamano: { ancho: 390, alto: 844 } }))).toBe('aspect-ratio:390/844;width:min(100cqw, calc(100cqh * 390 / 844), 390px)');
+    expect(estiloDeLaVista(va({ tamano: null }))).toContain('aspect-ratio:16/10');
+    // La marca va en partes de la vista: cae en el mismo punto a cualquier escala
+    expect(estiloDeLaMarca({ x: 0.25, y: 1 })).toBe('left:25%;top:100%');
+    for (const x of [null, { x: -0.1, y: 0 }, { x: 0, y: 2 }, { x: NaN, y: 0 }]) expect(estiloDeLaMarca(x)).toBeNull();
+    const html = directorFlotante({ ...director, auto });
+    expect(html).toMatch(/<div class="qa-vista" data-qa-vista [^>]*hidden>/);
+    // Tapa el marco y queda bajo el director flotante y el panel; sin foto todavía se sigue viendo la página
+    expect(html).toContain('.qa-vista{position:fixed;inset:0;z-index:2147483640;');
+    expect(html).toContain('.qa-vista:not(.con-foto) .qa-vista-lienzo{display:none}');
+    expect(html).toContain('container-type:size');
+    expect(html).toContain('.qa-vista-marca{position:absolute;width:36px;height:36px;margin:-18px 0 0 -18px;');
+    expect(directorFlotante(director)).not.toContain('qa-vista');
+    const pagina = readFileSync(new URL('./qaPagina.ts', import.meta.url), 'utf8');
+    // Al terminar o detenerse vuelve la página; cerrar la vista no detiene la corrida, y el botón la vuelve a mostrar
+    expect(pagina).toMatch(/if \(v\.corriendo\) return mostrarVista\(v\);\s+volverALaPagina\(\);/);
+    for (const x of ['vista.hidden = cerrada;', 'mostrar: () => (cerrada = false)', 'comoVa: (desde) => pedir(undefined, desde)']) expect(pagina).toContain(x);
+    const api = readFileSync(new URL('../servidor/api.ts', import.meta.url), 'utf8');
+    expect(api).toContain('const dispositivo = p.atajo?.dispositivo ?? p.ir?.dispositivo;');
+  });
+
+  it('al final, que terminó o por qué se detuvo, y el botón a la misión, sin preguntar nada ni mostrar otra pantalla (nmx3p7n8btit, pr_auto_in_place)', () => {
+    ponerIdioma('en');
     const volver = '<button type="button" data-qa-auto-volver>Back to my mission</button>';
     // Terminó y quedó guardada: lo dice solo, sin capturas, sin pregunta y sin «Play it again»
     expect(panelAuto(va({ corriendo: false, resultado: { ok: true, id: 'a1' } }), auto)).toBe(`<p>Finished: every action ran to the end.</p><p>Nothing for you to check: the director compares its captures in the next review. You can go back to your mission.</p>${volver}`);
@@ -463,14 +495,12 @@ describe('«Auto-run» en la pestaña de QA (pd_auto_qa, trozo 4)', () => {
     const falla = { accion: 2, codigo: 'noEsta' as const, datos: { que: 'boton', nombre: '<b>' } };
     const mal = panelAuto(va({ corriendo: false, resultado: { ok: false, id: 'a1', falla } }), auto);
     expect(mal).toContain('<p class="qa-auto-falla">It stopped at action 2 of 3 (press the button «Save»). I do not see the button «&lt;b&gt;».</p>');
-    expect(mal).toContain('<figcaption>How the page was when it stopped</figcaption>');
+    expect(mal).not.toContain('<img');
     expect(mal).toContain('reads in the next review why it stopped');
     expect(mal.endsWith(volver)).toBe(true);
     expect(panelAuto(va({ corriendo: false, accion: 0, foto: null, resultado: { ok: false, falla: { accion: 0, codigo: 'sinNavegador', datos: {} } } }), auto)).toContain('It did not start. This computer has neither Edge nor Chrome');
     expect(fraseAuto("a<b")).toBe('<p class="qa-auto-falla">a&lt;b</p>');
     expect(fraseAuto("x", false)).toBe("<p>x</p>");
-    // Lo que no es una imagen no se pinta
-    expect(panelAuto(va({ foto: '"><script>' }), auto)).not.toContain('<img');
     for (const idioma of ['es', 'en'] as const) {
       ponerIdioma(idioma);
       for (const a of [...auto, { hace: 'escribir', en: { que: 'campo', nombre: 'C' }, texto: 'x' }, { hace: 'esperar', ve: 'x' }] as AccionQa[]) expect(textoDeAccion(a)).not.toMatch(/[{}]|undefined/);
@@ -483,13 +513,14 @@ describe('«Auto-run» en la pestaña de QA (pd_auto_qa, trozo 4)', () => {
     let empezadas = 0;
     const esperando: (() => void)[] = [];
     let quieta = false;
+    const desdes: (number | undefined)[] = [];
     const c = corridaAuto({
-      comoVa: async () => vivas.shift() ?? { vista: null },
+      comoVa: async (desde) => { desdes.push(desde); return vivas.shift() ?? { vista: null }; },
       empezar: async () => { empezadas++; return alEmpezar; },
       pintar: (v) => void visto.push(v.corriendo ? `acción ${v.accion}` : v.resultado?.ok ? 'terminó' : 'falló'),
       decir: (x) => void visto.push(x), mostrar: () => void visto.push('abre'), pausa: () => (quieta ? new Promise<void>((ok) => void esperando.push(ok)) : Promise.resolve()),
     });
-    return { c, visto, empezadas: () => empezadas, detener: () => { quieta = true; }, seguir: () => { quieta = false; esperando.splice(0).forEach((f) => f()); } };
+    return { c, visto, desdes, empezadas: () => empezadas, detener: () => { quieta = true; }, seguir: () => { quieta = false; esperando.splice(0).forEach((f) => f()); } };
   };
   const fin = va({ corriendo: false, accion: 3, resultado: { ok: true, id: 'a1' } });
 
@@ -560,8 +591,10 @@ describe('«Auto-run» en la pestaña de QA (pd_auto_qa, trozo 4)', () => {
   });
 
   it('al recargar, una corrida en curso sigue a la vista; el resultado de antes no se abre, y el botón corre', async () => {
-    const enCurso = pestana([{ vista: va() }, { vista: fin }]);
+    const enCurso = pestana([{ vista: va({ n: 7 }) }, { vista: fin }]);
     await enCurso.c.alCargar();
+    // Recién cargada pide lo de ahora, con su foto; después, solo lo que sigue a lo que ya vio
+    expect(enCurso.desdes).toEqual([undefined, 7]);
     expect(enCurso.visto).toEqual(['abre', 'acción 2', 'terminó']);
     const antes = pestana([{ vista: fin }]);
     await antes.c.alCargar();

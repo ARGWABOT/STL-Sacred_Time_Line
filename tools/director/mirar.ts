@@ -16,6 +16,7 @@
 //      … --medir ".selector-idioma,#sincronizacion"                → sin captura: el alto y el ancho de cada caja, medidos
 //      … --variante "#sincronizacion|insignia sync choque|Backup failed" → y otra vez con esa clase y ese texto
 //      node tools/director/mirar.ts --guion <archivo.json>    → reproduce un guion de «Auto-run» ({ "atajo", "auto" }) en la app local: mira, oprime y escribe
+//      … --guion <archivo.json> --cuadros                          → y cada cuánto llega la vista en vivo
 //      node tools/director/mirar.ts --carga                        → solo la prueba antes de cerrar: ¿carga el Studio?
 //      node tools/director/mirar.ts --carga "http://localhost:5180/?mirar&probar-emergencia" → la misma, con una falla de prueba
 import { execFile, spawn } from 'node:child_process';
@@ -50,8 +51,17 @@ if (args.includes('--guion')) {
     console.error('Dime el guion: --guion <archivo.json>, con { "atajo", "auto" } o, en una página publicada, { "pagina": { "url", "base" }, "auto" }.');
     process.exit(1);
   }
-  const r = await reproducirGuion({ guion: x.auto, atajo: x.atajo, ...(x.pagina ? { pagina: x.pagina } : {}), carpeta: join(memoria(await proyectoElegido(pedido)), 'director', 'capturas', new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')) });
+  // --cuadros: cada cuánto llega la vista en vivo que se ve en la pestaña de QA (pr_auto_in_place)
+  const cuadros: number[] = [];
+  let bytes = 0;
+  const contar = args.includes('--cuadros') ? { alVer: (foto: string) => { cuadros.push(Date.now()); bytes += foto.length; }, alOprimir: (p: { x: number; y: number }) => console.log(`Oprime en ${Math.round(p.x * 100)} % × ${Math.round(p.y * 100)} %, cuadro ${cuadros.length}`) } : {};
+  const r = await reproducirGuion({ guion: x.auto, atajo: x.atajo, ...contar, ...(x.pagina ? { pagina: x.pagina } : {}), carpeta: join(memoria(await proyectoElegido(pedido)), 'director', 'capturas', new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')) });
   for (const c of r.capturas) console.log(`Acción ${c.accion}: ${c.archivo}\n  se espera ver: ${c.espera}`);
+  if (cuadros.length > 1) {
+    const pausas = cuadros.slice(1).map((t, i) => t - cuadros[i]).sort((a, b) => a - b);
+    const segundos = (cuadros.at(-1)! - cuadros[0]) / 1000;
+    console.log(`Vista en vivo: ${cuadros.length} cuadros en ${segundos.toFixed(1)} s (${(cuadros.length / segundos).toFixed(1)} por segundo); entre uno y otro, ${pausas[Math.floor(pausas.length / 2)]} ms en la mitad y ${pausas.at(-1)} ms el más largo; ${Math.round(bytes / cuadros.length / 1024)} KB cada uno.`);
+  } else if (args.includes('--cuadros')) console.log(`Vista en vivo: ${cuadros.length} cuadros.`);
   console.log(r.ok ? 'El guion terminó.' : `Falló${r.falla?.accion ? ` la acción ${r.falla.accion}` : ''}: ${r.falla?.codigo} ${JSON.stringify(r.falla?.datos)}`);
   process.exit(r.ok ? 0 : 1);
 }

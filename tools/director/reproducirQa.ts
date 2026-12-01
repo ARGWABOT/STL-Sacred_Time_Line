@@ -18,6 +18,8 @@ import { actuar } from './actuarQa.ts';
 const CARGA_MS = 20_000;
 const SEGUNDOS_POR_DEFECTO = 10;
 const ORDEN_MS = 15_000;
+/** Lo menos que pasa entre un cuadro de la vista en vivo y el siguiente: hasta unos 15 por segundo. */
+const CUADRO_MS = 65;
 
 /** Cómo terminó: las capturas, con lo que se espera ver en cada una, y qué acción falló, con su código (FallaQa). */
 export interface ResultadoDelGuion {
@@ -41,6 +43,14 @@ export interface OpcionesDelGuion {
   conPuerta?: boolean;
   /** Antes de cada acción, mientras espera y al final: en cuál va y la página en ese momento (JPEG en base64). */
   alAvanzar?: (p: { accion: number; foto: string | null }) => void;
+  /** La vista en vivo (pr_auto_in_place): cada cuadro que pinta el navegador mientras corre el guion (JPEG en base64). */
+  alVer?: (foto: string) => void;
+  /** Dónde va a oprimir, como parte del ancho y del alto de la página a la vista (de 0 a 1): vale a cualquier escala. */
+  alOprimir?: (p: { x: number; y: number }) => void;
+  /** La pantalla en la que corre, si el paso nombra una tableta o un teléfono; sin ella, la ventana de siempre. */
+  pantalla?: { ancho: number; alto: number };
+  /** El tamaño de la página a la vista, una vez, antes de la primera acción. */
+  alMedir?: (t: { ancho: number; alto: number }) => void;
   /** Solo las pruebas: cuándo se cerró el navegador, y su perfil. */
   alCerrar?: (perfil: string) => void;
 }
@@ -120,6 +130,8 @@ export async function reproducirGuion(o: OpcionesDelGuion): Promise<ResultadoDel
   const capturas: ResultadoDelGuion['capturas'] = [];
   let accion = 0;
   let salida: (() => Promise<unknown>) | null = null;
+  // La vista en vivo, solo mientras corre el guion: ni la puerta, ni la salida de la sesión
+  let viendo = false;
   try {
     const puertoEn = join(perfil, 'DevToolsActivePort');
     let puerto = '';
@@ -185,6 +197,8 @@ export async function reproducirGuion(o: OpcionesDelGuion): Promise<ResultadoDel
     await c.orden('Page.enable');
     await c.orden('DOM.enable');
     await c.orden('Accessibility.enable');
+    // Solo el tamaño, como la vista de dispositivo de la pestaña de QA: no se hace pasar por el navegador de un teléfono
+    if (o.pantalla) await c.orden('Emulation.setDeviceMetricsOverride', { width: o.pantalla.ancho, height: o.pantalla.alto, deviceScaleFactor: 1, mobile: false });
     // Un clic no baja archivos al computador
     await c.orden('Browser.setDownloadBehavior', { behavior: 'deny' });
     await c.orden('Fetch.enable', { patterns: [{ urlPattern: '*', resourceType: 'Document', requestStage: 'Request' }] });
@@ -193,7 +207,12 @@ export async function reproducirGuion(o: OpcionesDelGuion): Promise<ResultadoDel
       if (ventana !== null) throw new FallaDelGuion('otraVentana');
       if (pregunto !== null) throw new FallaDelGuion('pregunto', { pregunta: pregunto });
     };
-    const mano = actuar(c.orden, sigueEnLaApp);
+    const mano = actuar(c.orden, sigueEnLaApp, o.alOprimir);
+    // Cada cuadro se confirma para que llegue el siguiente, con su pausa: así nunca se acumulan
+    c.al('Page.screencastFrame', (p) => {
+      if (viendo && salioA === null && ventana === null && typeof p.data === 'string') o.alVer?.(p.data);
+      setTimeout(() => void c.orden('Page.screencastFrameAck', { sessionId: p.sessionId }).catch(() => {}), CUADRO_MS);
+    });
     /** Después de un clic: si la página empieza a cargar otra, hasta que cargue. */
     const asentar = async () => {
       await pausa(200);
@@ -236,6 +255,15 @@ export async function reproducirGuion(o: OpcionesDelGuion): Promise<ResultadoDel
       accion = 1;
       await irA(inicio);
     }
+    if (o.alMedir) {
+      const { cssLayoutViewport: v } = await c.orden('Page.getLayoutMetrics');
+      o.alMedir({ ancho: v.clientWidth, alto: v.clientHeight });
+    }
+    if (o.alVer) {
+      // Sin vista en vivo quedan las fotos de cada acción: el guion corre igual
+      viendo = true;
+      await c.orden('Page.startScreencast', { format: 'jpeg', quality: 60, everyNthFrame: 1 }).catch(() => {});
+    }
     for (const [i, a] of guion.entries()) {
       accion = i + 1;
       sigueEnLaApp();
@@ -271,6 +299,7 @@ export async function reproducirGuion(o: OpcionesDelGuion): Promise<ResultadoDel
   } catch (e) {
     return no(e, accion, capturas);
   } finally {
+    viendo = false;
     const abierta = cdp;
     // La sesión que abrió la puerta se cierra, también si el guion falló
     const salir = salida as (() => Promise<unknown>) | null;
