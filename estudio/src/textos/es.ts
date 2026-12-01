@@ -1209,6 +1209,7 @@ export const es = {
   'nuevo.noTranscribio': 'No se pudo transcribir lo que dijiste. Inténtalo otra vez, o escríbelo.',
   'nuevo.noTranscribioPorque': 'No se pudo transcribir lo que dijiste. La razón: {razon} Inténtalo otra vez, o escríbelo.',
   'nuevo.esperaTranscripcion': 'Espera: tu nota de voz se está transcribiendo. El botón se activa cuando lo dicho esté escrito en su campo.',
+  'nuevo.esperaDictado': 'Espera: lo que grabas aquí todavía no está escrito en su campo. Detén la grabación; el botón se activa cuando su texto esté en el campo.',
   'nuevo.detenGrabacion': 'Primero detén la grabación: lo dicho se transcribe y queda escrito en su campo; después entrega.',
   'nuevo.otras': '¿No sabes dónde está? {escanear}. ¿Todavía no existe? {nuevo}.',
   'nuevo.escanear': 'Escanear el equipo',

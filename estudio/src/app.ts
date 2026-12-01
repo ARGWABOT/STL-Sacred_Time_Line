@@ -140,7 +140,7 @@ import { probarDialogo, vigilarPermisos } from './dialogoPermiso';
 import { accionesDeOrden, botonCorrer, faseDelPaso, htmlDelPaso, iniciarOrdenesOcultas } from './ordenOculta';
 import { Adjuntos } from './adjuntos';
 import { campoTipo, grabadoraDelSobre, pedir, ponerContextoDelDialogo, type Campo, type Dicho } from './dialogoNota';
-import { armarDictados, dictando } from './dictadoCampo';
+import { armarDictados, avisoDeDictado, dictando } from './dictadoCampo';
 import { activarDibujos } from './dibujos';
 import { claveAbierto as claveAbiertoDe, clavePasos, esc, pasosHechos as pasosHechosDe, seQuedaEnLaVista } from './util';
 import { fecha, hora, miles, momento, pct } from './formato';
@@ -8117,6 +8117,10 @@ async function clicEnVista(b: HTMLButtonElement) {
 $('vista').addEventListener('submit', async (e) => {
   e.preventDefault();
   const form = e.target as HTMLFormElement;
+  // Nada se envía con un campo que todavía graba o se transcribe (nmx59d8ogtit): «Confirmar la meta» siguió sin los dos
+  // minutos dictados. Su botón ya espera (dictadoCampo.ts › esperarDictadoEn); esto cubre también la tecla Intro
+  const espera = avisoDeDictado(form);
+  if (espera) return void avisar(espera);
   const datos = Object.fromEntries(new FormData(form).entries()) as Record<string, string>;
   if (form.id === 'form-nota' && datos.texto?.trim()) await accion({ tipo: 'anotar', texto: datos.texto }, tx('nota.anotado'));
   if (form.id === 'form-repositorio') {

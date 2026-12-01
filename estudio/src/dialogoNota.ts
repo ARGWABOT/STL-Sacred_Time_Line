@@ -3,6 +3,7 @@
 // imágenes, el tipo de nota de un toque y su borrador, con el estilo del Studio. Lo que depende de la página que lo abre
 // (sus avisos, la urgencia, el explorador de carpetas) llega en su contexto (ponerContextoDelDialogo).
 import { antesDeOtroSobre, dictadoHtml, Grabadora } from './grabadora';
+import { avisoDeDictado } from './dictadoCampo';
 import { Adjuntos } from './adjuntos';
 import { archivoDeAdjunto, guardarBorrador, leerBorrador, quitarBorrador, type SobreBorrador } from './borradores';
 import { CLAVE_ENVIAR_NOTA, contenidoDelBoton, crearCargadores, lineaDelCargador } from './cargador';
@@ -235,6 +236,9 @@ export function pedir(o: OpcionesPedir): Promise<Dicho | null> {
     });
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      // Un campo que se dicta («Editar la meta») y todavía graba o se transcribe: no se envía sin lo dicho (nmx59d8ogtit)
+      const espera = avisoDeDictado(form);
+      if (espera) return void avisar(espera);
       if (enviando) return;
       enviando = true;
       try {

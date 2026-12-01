@@ -1210,6 +1210,7 @@ export const en: Record<keyof typeof es, Texto> = {
   'nuevo.noTranscribio': 'What you said could not be transcribed. Try again, or write it.',
   'nuevo.noTranscribioPorque': 'What you said could not be transcribed. The reason: {razon} Try again, or write it.',
   'nuevo.esperaTranscripcion': 'Wait: your voice note is being transcribed. The button turns on when what you said is written in its field.',
+  'nuevo.esperaDictado': 'Wait: what you are recording here is not written in its field yet. Stop the recording; the button turns on once its text is in the field.',
   'nuevo.detenGrabacion': 'First stop the recording: what you said is transcribed and written in its field; then deliver.',
   'nuevo.otras': 'Not sure where it is? {escanear}. Does it not exist yet? {nuevo}.',
   'nuevo.escanear': 'Scan this computer',

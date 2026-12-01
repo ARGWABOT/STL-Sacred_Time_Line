@@ -504,6 +504,16 @@ export class Grabadora {
   alDetener?: (blob: Blob) => void;
   /** Lo que se hace si no se pudo grabar: sin micrófono, sin permiso o sin sonido; recibe lo que pasó, dicho para la persona. */
   alFallar?: (motivo: string) => void;
+  /**
+   * Lo que se hace cada vez que cambia lo que muestra (empieza a pedir el micrófono, graba, se detiene): la que dicta un
+   * campo (dictadoCampo.ts) pone a esperar los botones de su formulario mientras graba (nmx59d8ogtit).
+   */
+  alCambiar?: () => void;
+
+  /** Pide el micrófono o graba en este momento: lo dicho todavía no llegó a ninguna parte. */
+  get grabandoAhora(): boolean {
+    return this.pidiendo || this.grabador?.state === 'recording';
+  }
 
   /**
    * Con `quieta`, el diálogo donde está no se hace a un lado mientras graba. Sin `conEnviar`, no ofrece «Enviar ya»
@@ -580,6 +590,7 @@ export class Grabadora {
         void this.cerrar();
       } else this.descartar();
     }));
+    this.alCambiar?.();
   }
 
   /** Una muestra de lo que llega, con cada vuelta del reloj (también con la pestaña en segundo plano, donde el medidor se detiene). */
@@ -646,6 +657,8 @@ export class Grabadora {
     this.caja.innerHTML = `<span class="ayuda-g esperando-mic">${t('grabadora.permiso')}</span>`;
     // Suena antes de abrir el micrófono; desde ahí, nada suena (ni la música) hasta soltarlo, para que no quede grabado
     sonar('grabar-inicio');
+    // Ya pide el micrófono: quien lo espera (alCambiar) lo sabe apenas empieza a pedirlo
+    queueMicrotask(() => this.alCambiar?.());
     this.pidiendo = true;
     const flujo = await navigator.mediaDevices.getUserMedia({ audio: true }).finally(() => (this.pidiendo = false));
     // Se dejó de usar mientras el navegador pedía el permiso (se cerró su diálogo): no graba, y el micrófono se apaga ya
