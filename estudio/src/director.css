@@ -305,6 +305,9 @@ body.candado-director :is([data-listo-paso], [data-elegir], [data-elegir-varias]
 /* El atajo va en el renglón del texto del paso, como su «ir» (nmwl0trfbtit) */
 .pasos li > .boton-atajo { margin-left: 6px; }
 .atajo-paso:not(:has(.atajo-arranca:not([hidden]))) { display: none; }
+/* El veredicto de la última corrida de «Auto-run» del paso (pd_auto_hazlo_tu): pasó, o dónde y por qué se detuvo */
+.veredicto-auto { margin: 10px 0 0; padding: 6px 12px; border-left: 3px solid var(--ok); background: var(--ok-fondo); color: var(--ok-texto); border-radius: 6px; }
+.veredicto-auto.se-detuvo { border-left-color: var(--acento-borde); background: transparent; color: var(--texto); }
 /* «Ya lo hice»: marca el paso (y, si tiene cómo, el Studio comprueba antes que la orden salió bien) */
 .boton-ya-hice { min-height: 34px; padding: 4px 16px; border-radius: 999px; background: var(--ok-fondo); border: 1px solid var(--ok); color: var(--ok-texto); font-weight: 600; }
 .boton-ya-hice .icono { width: 16px; height: 16px; }

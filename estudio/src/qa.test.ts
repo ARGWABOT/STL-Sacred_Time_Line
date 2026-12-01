@@ -2,11 +2,11 @@
 // y la que rehúsa el marco, como antes, con un aviso.
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import { BORDE_QA, CABECERAS_QA, claveDirectorQa, claveEstacionQa, conEstacion, conEstacionRecordada, marcaSinCache, PARAM_SIN_CACHE, recargaSinCache, direccionQa, directorFlotante, escalaQa, MARCA_CARGADA, MARGEN_QA, MODULO_QA, notaDeQa, paginaQa, rehusaElMarco, RUTA_ATAJO_VIVO, RUTA_AUTO, RUTA_NOTA_QA, RUTA_QA, TAMANOS_QA, TIPO_FOTONOTA, VENTANA_STUDIO } from './qa';
+import { BORDE_QA, CABECERAS_QA, claveDirectorQa, claveEstacionQa, conEstacion, conEstacionRecordada, marcaSinCache, PARAM_SIN_CACHE, recargaSinCache, direccionQa, directorFlotante, escalaQa, MARCA_CARGADA, MARGEN_QA, MODULO_QA, notaDeQa, paginaQa, rehusaElMarco, RUTA_ATAJO_VIVO, RUTA_AUTO, RUTA_AUTO_VEREDICTO, RUTA_NOTA_QA, RUTA_QA, TAMANOS_QA, TIPO_FOTONOTA, VENTANA_STUDIO } from './qa';
 import { barraDeCaptura, dibujarTrazo, fotoAlEnviar, GROSORES, ROJO } from './capturaQa';
 import type { AccionQa } from '../../src/director/autoQa';
 import type { VistaDeAuto } from '../servidor/autoRun';
-import { corridaAuto, esperaDeLaPagina, fraseAuto, lineaDeAuto, panelAuto, textoDeAccion, textoDeCuenta } from './autoPanel';
+import { corridaAuto, esperaDeLaPagina, fraseAuto, lineaDeAuto, lineaDelVeredicto, panelAuto, textoDeAccion, textoDeCuenta } from './autoPanel';
 import { ponerIdioma } from './textos';
 import { arranqueDeLaCuenta } from './precargaCierre';
 
@@ -574,6 +574,29 @@ describe('«Auto-run» en la pestaña de QA (pd_auto_qa, trozo 4)', () => {
     await parada.c.oprimir();
     expect(parada.visto.slice(-2)).toEqual(['cuenta 3', 'cuenta 2']);
     expect(parada.visto).not.toContain('vuelve a la misión');
+  });
+
+  it('de vuelta en la misión, el paso dice el veredicto de su última corrida, en los dos idiomas; sin corrida, nada (pd_auto_hazlo_tu)', () => {
+    const fin = '2026-12-01T19:28:15.729Z';
+    const detenida = { ok: false, total: 3, fin, falla: { accion: 2, codigo: 'noEsta' as const, datos: { que: 'boton', nombre: 'Save' } } };
+    ponerIdioma('en');
+    expect(lineaDelVeredicto({ ok: true, total: 3, fin }, auto)).toBe('The last «Auto-run» of this step passed: every action and every wait found what it should. Mark the step trusting it, or do the check yourself.');
+    expect(lineaDelVeredicto(detenida, auto)).toBe('The last «Auto-run» of this step stopped at action 2 of 3 (press the button «Save»). I do not see the button «Save».');
+    expect(lineaDelVeredicto({ ok: false, total: 3, fin, falla: { accion: 0, codigo: 'sinNavegador', datos: {} } }, auto)).toMatch(/^The last «Auto-run» of this step did not start\. This computer has neither Edge nor Chrome/);
+    expect(lineaDelVeredicto({ ok: false, total: 3, fin }, auto)).toBe('The last «Auto-run» of this step did not start.');
+    expect(lineaDelVeredicto(null, auto)).toBe('');
+    ponerIdioma('es');
+    expect(lineaDelVeredicto({ ok: true, total: 3, fin }, auto)).toMatch(/^El último «Auto-run» de este paso pasó/);
+    expect(lineaDelVeredicto(detenida, auto)).toMatch(/^El último «Auto-run» de este paso se detuvo en la acción 2 de 3 \(/);
+    ponerIdioma('en');
+    // El Studio la pide al servidor, que la lee de lo guardado, y la vuelve a pedir al volver de la pestaña de QA
+    expect(RUTA_AUTO_VEREDICTO).toBe('/__estudio/director/auto/veredicto');
+    const app = readFileSync(new URL('./app.ts', import.meta.url), 'utf8');
+    expect(app).toContain("p.auto && !hechos.has(i) ? lugarDelVeredicto(m, i, p.auto) : ''");
+    expect(app).toContain(".then(() => mirarVeredictos(true));");
+    const api = readFileSync(new URL('../servidor/api.ts', import.meta.url), 'utf8');
+    const ruta = api.slice(api.indexOf("if (ruta === '/auto/veredicto'"), api.indexOf("if (ruta === '/auto' &&"));
+    for (const x of ['esPeticionLocal(req.socket.remoteAddress)', 'veredictoDelPaso(leerAuto(raiz, id), mision, paso, guion)']) expect(ruta).toContain(x);
   });
 
   it('el botón espera a que la página cargue y, si es la aplicación local, a que responda; cada carga nueva vuelve a esperar (nmx3p7n8btit)', async () => {

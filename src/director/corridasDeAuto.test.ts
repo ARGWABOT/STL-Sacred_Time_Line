@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { AccionQa } from './autoQa';
-import { autoEnLaBandeja, autoQueSobran, carpetaDeAuto, carpetaDeCorrida, guardarAuto, leerAuto, type CorridaDeAuto } from './corridasDeAuto';
+import { autoEnLaBandeja, autoQueSobran, carpetaDeAuto, carpetaDeCorrida, guardarAuto, leerAuto, veredictoDelPaso, type CorridaDeAuto } from './corridasDeAuto';
 
 const raices: string[] = [];
 const raizNueva = () => { const r = mkdtempSync(join(tmpdir(), 'stl-auto-')); raices.push(r); return r; };
@@ -55,6 +55,29 @@ describe('lo que deja una corrida de «Auto-run»', () => {
     guardarAuto(raiz, vieja);
     guardarAuto(raiz, corrida({ id: 'a2' }));
     expect(leerAuto(raiz, 'tienda')).toEqual([vieja, corrida({ id: 'a2' })]);
+  });
+});
+
+describe('el veredicto de la última corrida de un paso, para la línea bajo el paso (pd_auto_hazlo_tu)', () => {
+  const falla = { accion: 2, codigo: 'noSeVio' as const, datos: { texto: 'Saved', segundos: 5 } };
+  it('pasó: la última corrida terminó bien con el guion de hoy', () => {
+    const corridas = [corrida({ id: 'a0', ok: false, falla }), corrida({ id: 'a1' })];
+    expect(veredictoDelPaso(corridas, 't_a', 0, guion)).toEqual({ ok: true, total: 2, fin: '2026-11-30T01:01:00.000Z' });
+  });
+
+  it('se detuvo: dónde y por qué, aunque una de antes hubiera pasado', () => {
+    const corridas = [corrida({ id: 'a0' }), corrida({ id: 'a1', ok: false, falla })];
+    expect(veredictoDelPaso(corridas, 't_a', 0, guion)).toEqual({ ok: false, total: 2, fin: '2026-11-30T01:01:00.000Z', falla });
+    // Sin decir por qué, se dice igual que se detuvo
+    expect(veredictoDelPaso([corrida({ ok: false })], 't_a', 0, guion)).toEqual({ ok: false, total: 2, fin: '2026-11-30T01:01:00.000Z' });
+  });
+
+  it('sin corrida no hay veredicto: nunca corrió, es de otro paso u otra misión, quedó a la mitad o el guion cambió después', () => {
+    expect(veredictoDelPaso([], 't_a', 0, guion)).toBeNull();
+    expect(veredictoDelPaso([corrida({ paso: 1 }), corrida({ mision: 't_b' })], 't_a', 0, guion)).toBeNull();
+    expect(veredictoDelPaso([corrida({ id: 'a0' }), corrida({ id: 'a1', fin: null })], 't_a', 0, guion)).toBeNull();
+    expect(veredictoDelPaso([corrida()], 't_a', 0, [...guion, { hace: 'captura', espera: 'Otra.' }])).toBeNull();
+    expect(veredictoDelPaso([corrida()], 't_a', 0, undefined)).toBeNull();
   });
 });
 

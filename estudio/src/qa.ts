@@ -46,6 +46,8 @@ export const RUTA_QA = '/__estudio/director/qa';
 export const RUTA_NOTA_QA = `${RUTA_QA}/nota`;
 /** Donde «Auto-run» empieza (POST) y cuenta cómo va (GET). */
 export const RUTA_AUTO = '/__estudio/director/auto';
+/** Donde el Studio pide el veredicto de la última corrida de un paso, para decirlo bajo el paso (pd_auto_hazlo_tu). */
+export const RUTA_AUTO_VEREDICTO = '/__estudio/director/auto/veredicto';
 /** Donde se pregunta si la aplicación local del paso responde. */
 export const RUTA_ATAJO_VIVO = '/__estudio/director/atajo/vivo';
 /** La marca del marco cuya página ya cargó: la pone su `onload`, desde que se lee, y cada recarga la quita. */

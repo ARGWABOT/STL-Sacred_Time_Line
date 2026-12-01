@@ -5,6 +5,7 @@
 // vuelve una frase; lo que es para el director (`detalle`, `problema`) no se muestra. La persona no revisa nada ahí: las
 // capturas quedan guardadas y las compara el director en la revisión siguiente (pd_auto_audita, nmx3p7n8btit).
 import type { AccionQa, FallaQa } from '../../src/director/autoQa';
+import type { VeredictoDeAuto } from '../../src/director/corridasDeAuto';
 import type { VistaDeAuto } from '../servidor/autoRun';
 import { t } from './textos';
 
@@ -68,6 +69,19 @@ export function panelAuto(v: VistaDeAuto, acciones: AccionQa[]): string {
   const fin = falla?.accion ? t('qa.auto.detuvo', { n: falla.accion, total: v.total, que: cual(falla.accion), porque }) : t('qa.auto.noEmpezo', { porque });
   const sigue = id ? `<p>${esc(t('qa.auto.alDirector'))}</p>` : fraseAuto(t('qa.auto.sinGuardar'));
   return `${fraseAuto(fin)}${sigue}${volver}`;
+}
+
+/**
+ * La línea bajo el paso de la misión con el veredicto de su última corrida (pd_auto_hazlo_tu): pasó, o dónde y por qué se detuvo,
+ * para que la persona marque el paso confiando en ella o haga la prueba a mano. Sin corrida que valga, nada.
+ */
+export function lineaDelVeredicto(v: VeredictoDeAuto | null, acciones: readonly AccionQa[]): string {
+  if (!v) return '';
+  if (v.ok) return t('qa.auto.veredicto.paso');
+  const porque = v.falla ? textoDeFalla(v.falla) : '';
+  const n = v.falla?.accion ?? 0;
+  const que = n && acciones[n - 1] ? textoDeAccion(acciones[n - 1]) : '';
+  return (n ? t('qa.auto.veredicto.detuvo', { n, total: v.total, que, porque }) : t('qa.auto.veredicto.noEmpezo', { porque })).trim();
 }
 
 /** Una frase sola en el panel: por qué no se pudo o, sin falla, qué pasa. */

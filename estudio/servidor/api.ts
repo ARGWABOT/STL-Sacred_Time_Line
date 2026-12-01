@@ -25,6 +25,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { leerTengo, partirConsulta } from '../../src/director/partesDeConsulta.ts';
 import { candadosDelAtajo, direccionDeLaPuerta, esDispositivoQa, esPeticionLocal, INTERRUPTOR_PUERTA } from '../../src/director/atajo.ts';
+import { leerAuto, veredictoDelPaso } from '../../src/director/corridasDeAuto.ts';
 import { cabecerasDePublicada, cabecerasEnLocal, respondeEnLocal } from './acceso.ts';
 import { AutoRun } from './autoRun.ts';
 import { problemaDelGuion } from '../../src/director/autoQa.ts';
@@ -2768,6 +2769,17 @@ export function servidorDirector(): Plugin {
             }
             res.writeHead(302, { Location: direccionDeLaPuerta(atajo), 'Cache-Control': CABECERAS_QA['Cache-Control'], Pragma: 'no-cache', Expires: '0' });
             return res.end();
+          }
+          // El veredicto de la última corrida de un paso del proyecto activo (pd_auto_hazlo_tu): la línea que lo dice bajo el paso.
+          // Solo para este computador, y solo si la corrida es del guion que el paso tiene hoy en el plan
+          if (ruta === '/auto/veredicto' && req.method === 'GET') {
+            if (!esPeticionLocal(req.socket.remoteAddress)) return responder(res, 403, { error: t('servidor.api.atajo.deAfuera') });
+            const q = new URL(req.url ?? '', 'http://localhost').searchParams;
+            const mision = q.get('mision') ?? '';
+            const paso = Number(q.get('paso'));
+            const p = (await leerPlan(id)).misiones?.find((x) => x.id === mision)?.pasos[paso];
+            const guion = p && typeof p !== 'string' ? p.auto : undefined;
+            return responder(res, 200, { veredicto: Number.isInteger(paso) && guion ? veredictoDelPaso(leerAuto(raiz, id), mision, paso, guion) : null });
           }
           // «Auto-run» (pd_auto_qa, trozo 4; autoRun.ts): corre el guion del paso de una misión abierta (POST) o da lo que se ve
           // de esa corrida (GET). El guion y la dirección salen del plan, nunca de la petición, con los candados de «/atajo».

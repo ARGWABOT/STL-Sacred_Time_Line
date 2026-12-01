@@ -80,6 +80,23 @@ export function guardarAuto(raiz: string, c: CorridaDeAuto): void {
 }
 
 /**
+ * El veredicto de la última corrida de un paso, para la línea que lo dice bajo el paso de la misión (pd_auto_hazlo_tu,
+ * nmx53fupltit): pasó, o dónde y por qué se detuvo. `total`: cuántas acciones tenía. Sin `falla`, la que se detuvo no dijo por qué.
+ */
+export interface VeredictoDeAuto { ok: boolean; total: number; fin: string; falla?: FallaQa }
+
+/**
+ * El veredicto de la última corrida de ese paso, o null: si nunca corrió, si la última quedó a la mitad (o sigue corriendo) o si
+ * el guion del paso cambió después (`guion`, el de hoy en el plan): esa corrida ya no prueba el paso de ahora. Pura.
+ */
+export function veredictoDelPaso(corridas: readonly CorridaDeAuto[], mision: string, paso: number, guion: unknown): VeredictoDeAuto | null {
+  const delPaso = corridas.filter((c) => c.mision === mision && c.paso === paso);
+  const c = delPaso[delPaso.length - 1];
+  if (!c?.fin || JSON.stringify(guion) !== JSON.stringify(c.guion)) return null;
+  return { ok: c.ok, total: c.guion.length, fin: c.fin, ...(!c.ok && c.falla ? { falla: c.falla } : {}) };
+}
+
+/**
  * Lo que la bandeja dice de los guiones de una misión: de cada paso con guion (o que ya corrió uno), su última corrida: cómo
  * terminó y cada captura con lo que debe mostrar, para abrirla y compararla. Un guion que nunca
  * corrió, uno que se detuvo y uno que quedó a la mitad se dicen como son. `esta`: si el archivo sigue ahí.

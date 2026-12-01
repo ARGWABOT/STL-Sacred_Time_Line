@@ -164,7 +164,10 @@ import { parteEntera, secciones, vistaDocumentos as vistaDocumentosHtml, type Do
 import { botonesResponder, NOMBRE_RESPUESTA } from './vistaPropuestas';
 import { abrirElAtajo, abrirEnLaPestana, vaALaPestana } from './pestanaAfuera';
 import { esPaginaPublicada } from '../../src/director/paginasPublicadas';
-import { direccionQa, EVENTO_NOTA_QA, MENSAJE_VOLVER, VENTANA_STUDIO } from './qa';
+import { direccionQa, EVENTO_NOTA_QA, MENSAJE_VOLVER, RUTA_AUTO_VEREDICTO, VENTANA_STUDIO } from './qa';
+import { lineaDelVeredicto } from './autoPanel';
+import type { AccionQa } from '../../src/director/autoQa';
+import type { VeredictoDeAuto } from '../../src/director/corridasDeAuto';
 import { avanceDelPaso, AVISO_AUDIO_MS, AVISO_CON_ATAJO_MS, AVISO_MS, completaLaMision, conCompletas, conEntregasEnVuelo, esperaDeReintento, mostrarAvisoMision, opcionesHabilitadas, quitarAvisoMision, RECIEN_MS, rotuloDelPaso } from './avisoMision';
 import { destinoDeEspera, diagnosticoPendiente, esperaBloquea, ETAPAS_ESPERA, htmlEspera, momentoDeEspera, moverConsejo, MS_POR_CONSEJO, type EsperaDe, type MomentoEspera } from './esperaRevision';
 import { claveDeLugar, estadoDeLugar, type Lugar as LugarEnHistorial, lugarDeEstado, pasoDeHistorial } from './historialNavegacion';
@@ -4308,7 +4311,7 @@ function listaDePasos(m: Mision, conCasillas: boolean, indices: number[], centra
     detalle: typeof p !== 'string' ? p.detalle : undefined,
     desmarcar: conCasillas && hechos.has(i) && d.identidad.rol === m.para ? `<button type="button" class="enlace desmarcar-paso" data-desmarcar-paso="${esc(m.id)}|${i}" title="${esc(tx('paso.desmarcarTitulo'))}">${tx('paso.desmarcar')}</button>` : '',
     comentar: conCasillas ? `<button type="button" class="comentar-paso" data-comentar="mision|${esc(m.id)}|${seccionPaso(i)}" title="${esc(tx('paso.comentarTitulo'))}">✉</button>` : '',
-  })}${typeof p !== 'string' && p.atajo && !hechos.has(i) ? atajoPaso(m, i, p.atajo) : ''}${typeof p !== 'string' && p.terminal ? ordenPaso(m, i, p, conCasillas && !hechos.has(i)) : ''}${typeof p !== 'string' && p.copiar ? textoParaCopiar(p.copiar) : ''}${typeof p !== 'string' && p.opciones?.length && !opcionesQueSobranEnLaOrden(p) ? opcionesPaso(m, i, p.opciones, hechos.has(i), p.esperar, destinoDelPaso(p, m), p.varias === true) : ''}${typeof p !== 'string' ? quienLoHace(m, i, p, hechos.has(i)) : ''}${conCasillas ? `<div class="pie-paso">${comprobarPaso(m, i, p, hechos.has(i))}${hechos.has(i) ? '' : aclararPaso(m, i)}${marcaPaso(m, i, p, hechos.has(i), i === central)}</div>` : ''}</li>`).join('')}</ol>`;
+  })}${typeof p !== 'string' && p.atajo && !hechos.has(i) ? atajoPaso(m, i, p.atajo) : ''}${typeof p !== 'string' && p.auto && !hechos.has(i) ? lugarDelVeredicto(m, i, p.auto) : ''}${typeof p !== 'string' && p.terminal ? ordenPaso(m, i, p, conCasillas && !hechos.has(i)) : ''}${typeof p !== 'string' && p.copiar ? textoParaCopiar(p.copiar) : ''}${typeof p !== 'string' && p.opciones?.length && !opcionesQueSobranEnLaOrden(p) ? opcionesPaso(m, i, p.opciones, hechos.has(i), p.esperar, destinoDelPaso(p, m), p.varias === true) : ''}${typeof p !== 'string' ? quienLoHace(m, i, p, hechos.has(i)) : ''}${conCasillas ? `<div class="pie-paso">${comprobarPaso(m, i, p, hechos.has(i))}${hechos.has(i) ? '' : aclararPaso(m, i)}${marcaPaso(m, i, p, hechos.has(i), i === central)}</div>` : ''}</li>`).join('')}</ol>`;
 }
 
 /**
@@ -4560,6 +4563,36 @@ const mirarSiSeVe = () => {
 };
 setInterval(mirarSiSeVe, 2_500);
 window.addEventListener('focus', mirarSiSeVe);
+
+/**
+ * La línea con el veredicto de la última corrida de «Auto-run» de un paso (pd_auto_hazlo_tu, nmx53fupltit): oculta hasta que el
+ * Studio dice si hay una; pasó, o dónde y por qué se detuvo, para marcar el paso confiando en ella o hacer la prueba a mano.
+ */
+const guionesALaVista = new Map<string, AccionQa[]>();
+function lugarDelVeredicto(m: Mision, i: number, auto: AccionQa[]): string {
+  guionesALaVista.set(`${m.id}|${i}`, auto);
+  return `<p class="veredicto-auto" data-veredicto-auto="${esc(m.id)}|${i}" hidden></p>`;
+}
+/** Pide el veredicto de cada línea a la vista; `todas`: también las que ya lo tienen (al volver de la pestaña de QA). */
+async function mirarVeredictos(todas: boolean) {
+  for (const el of document.querySelectorAll<HTMLElement>('[data-veredicto-auto]')) {
+    if (!todas && el.dataset.visto) continue;
+    const clave = el.dataset.veredictoAuto ?? '';
+    const [mision, paso] = clave.split('|');
+    const r = await fetch(`${RUTA_AUTO_VEREDICTO}?mision=${encodeURIComponent(mision)}&paso=${encodeURIComponent(paso)}`, { signal: AbortSignal.timeout(5_000) })
+      .then((x) => (x.ok ? (x.json() as Promise<{ veredicto?: VeredictoDeAuto | null }>) : null), () => null);
+    if (!r || !el.isConnected) continue;
+    el.dataset.visto = '1';
+    const linea = lineaDelVeredicto(r.veredicto ?? null, guionesALaVista.get(clave) ?? []);
+    el.textContent = linea;
+    el.hidden = !linea;
+    el.classList.toggle('se-detuvo', !!r.veredicto && !r.veredicto.ok);
+  }
+}
+setInterval(() => {
+  if (document.visibilityState === 'visible' && document.querySelector('[data-veredicto-auto]:not([data-visto])')) void mirarVeredictos(false);
+}, 1_000);
+window.addEventListener('focus', () => void mirarVeredictos(true));
 window.addEventListener('focus', () => void recargarSiCerroElStudio());
 
 // Los enlaces del Studio que abren pestaña nueva van también a la pestaña de afuera, reusada (pestanaAfuera.ts, nmwmttqt0tit).
@@ -4579,7 +4612,7 @@ window.addEventListener('message', (e) => {
   const m = e.data as { tipo?: unknown; proyecto?: unknown; mision?: unknown } | null;
   if (e.origin !== location.origin || m?.tipo !== MENSAJE_VOLVER || typeof m.mision !== 'string') return;
   window.focus();
-  if (d && m.proyecto === d.activo) void ir({ vista: 'misiones', ancla: `mision-${m.mision}`, etiqueta: '' });
+  if (d && m.proyecto === d.activo) void ir({ vista: 'misiones', ancla: `mision-${m.mision}`, etiqueta: '' }).then(() => mirarVeredictos(true));
 });
 // La pestaña del Studio lleva su nombre: la de QA la trae al frente abriendo esa ventana por su nombre, lo único que el
 // navegador deja hacer desde otra pestaña (opener.focus() no la traía: nmwplzilitit)
