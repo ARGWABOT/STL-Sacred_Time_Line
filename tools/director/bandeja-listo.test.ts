@@ -114,4 +114,17 @@ describe('bandeja.ts --listo, de punta a punta sobre un Estudio temporal', () =>
     e.cambiarPlan(resumenYMensaje);
     await cierra(e);
   }, 60_000);
+
+  it('con un mensaje que el Studio no puede mostrar no cierra; como texto suelto, cierra y queda en su forma (pr_message_shown)', async () => {
+    const e = await armar();
+    const conMensaje = (m: unknown) => e.cambiarPlan((p) => { (p as { mensaje: unknown }).mensaje = m; });
+    e.cambiarPlan((p) => { resumenYMensaje(p); responder(p, { texto: 'Anotado.', tratamiento: 'informada' }); });
+    conMensaje({ fecha: '2026-12-01', texto: ' ' });
+    await noCierra(e, ['the Studio cannot show your message', 'its text is empty']);
+    conMensaje({ fecha: '2026-12-01', comentario: 'Uno.' });
+    await noCierra(e, ['it has another form']);
+    conMensaje('- **Sobre la prueba:** como texto suelto.');
+    await cierra(e);
+    expect(e.plan().mensaje).toEqual({ fecha: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), texto: '- **Sobre la prueba:** como texto suelto.' });
+  }, 90_000);
 });

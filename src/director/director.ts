@@ -14,6 +14,7 @@ import { erroresDePaginasPublicadas, esPaginaPublicada, paginaDelGuion } from '.
 import { atajosSinPestanaQa, avisosDePasosALocal, FUNCIONES_DEL_STUDIO } from './funciones.ts';
 import { CONFIGURACIONES, esConfigura, type Configura } from './configuracionPrimero.ts';
 import type { Idioma } from './idioma.ts';
+import { textoDelMensaje } from './mensaje.ts';
 import { NIVELES_MEMORIA, NIVELES_QUE_OFRECEN_VERIFICAR, PROPUESTA_VERIFICAR_MEMORIA, type NivelMemoria } from './memoriaDelProyecto.ts';
 import { pasajesEnOtroIdioma, rotuloComparable, rotulosEnOtroIdioma, type RotulosDeLaInterfaz } from './rotulosDelIdioma.ts';
 import { idiomaDeDocumento } from './voz.ts';
@@ -1966,7 +1967,7 @@ export function commitsALaVista(plan: Plan, guardado: Partial<Plan> | null, desd
   const textos = (v: unknown): string[] =>
     typeof v === 'string' ? [v] : Array.isArray(v) ? v.flatMap(textos) : v && typeof v === 'object' ? Object.values(v).flatMap(textos) : [];
   const deLasPersonas = (p: Partial<Plan>, soloDesde: string | null) => [
-    ...textos(p.mensaje?.texto),
+    ...textos(textoDelMensaje(p.mensaje)),
     ...textos(p.resumen),
     ...Object.values(p.respuestas ?? {}).filter((r) => !soloDesde || (r?.cuando ?? '') >= soloDesde).flatMap((r) => textos(r?.texto)),
     ...(p.pedidos ?? []).flatMap((x) => textos(x.texto)),
@@ -2189,7 +2190,7 @@ export function textosEnOtroIdioma(plan: Pick<Plan, 'respuestas' | 'mensaje'> & 
     if (!r || r.cuando < desde) continue;
     revisar(id, [r.texto, ...(r.partes ?? []).map((p) => p.texto)]);
   }
-  revisar('mensaje', [typeof plan.mensaje === 'string' ? plan.mensaje : plan.mensaje?.texto]);
+  revisar('mensaje', [textoDelMensaje(plan.mensaje)]);
   const resumen = plan.resumen;
   if (resumen && (resumen.fecha ?? '') >= desde) revisar('resumen', [...(resumen.avanzamos ?? []), resumen.quedamos, resumen.alerta]);
   // Cada misión abierta, entera: su título, cada paso con su detalle y sus opciones, y su entrega (lo aprobado es historia)
@@ -2356,7 +2357,8 @@ export interface EvaluacionCriterio {
 
 /**
  * Los comentarios del director sobre su última revisión («Comentarios del director», en «¿Dónde quedamos?»). Lo que
- * hace cada persona ya no va aquí: lo dice su misión, y `personas`, que nadie leía, salió (pr_limpieza, punto 3).
+ * hace cada persona ya no va aquí: lo dice su misión, y `personas`, que nadie leía, salió (pr_limpieza, punto 3). Se lee
+ * siempre con textoDelMensaje (mensaje.ts): un plan viejo puede traerlo como texto suelto (pr_message_shown).
  */
 export interface Mensaje {
   fecha: string;

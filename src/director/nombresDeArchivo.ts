@@ -7,6 +7,7 @@ import { en } from '../../estudio/src/textos/en.ts';
 import { es } from '../../estudio/src/textos/es.ts';
 import type { Plan } from './director.ts';
 import type { Idioma } from './idioma.ts';
+import { textoDelMensaje } from './mensaje.ts';
 
 const simple = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const lista = (x: string) => new Set(x.split(/\s+/).filter(Boolean));
@@ -147,8 +148,7 @@ export function nombresEnOtroIdioma(
   for (const [id, r] of Object.entries(plan.respuestas ?? {})) {
     if (r && r.cuando >= desde) revisar(id, [r.texto, r.destino?.etiqueta, ...(r.partes ?? []).flatMap((p) => [p.texto, p.destino?.etiqueta])]);
   }
-  const mensaje: unknown = plan.mensaje;
-  revisar('mensaje', [typeof mensaje === 'string' ? mensaje : (mensaje as { texto?: string } | null | undefined)?.texto]);
+  revisar('mensaje', [textoDelMensaje(plan.mensaje)]);
   const resumen = plan.resumen;
   if (resumen && (resumen.fecha ?? '') >= desde) revisar('resumen', [...(resumen.avanzamos ?? []), resumen.quedamos, resumen.alerta]);
   for (const m of plan.misiones ?? []) {

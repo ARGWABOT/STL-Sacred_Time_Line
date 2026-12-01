@@ -66,7 +66,8 @@ describe('la prueba antes de cerrar', () => {
     expect(prueba).toBeGreaterThan(0);
     expect(prueba).toBeLessThan(bandeja.indexOf('plan.revisado = new Date().toISOString();'));
     expect(bandeja).toContain("if (!carga.cierra) {\n    console.error(carga.texto);\n    process.exit(1);\n  }");
-    expect(bandeja).toContain('if (carga.aviso) plan.mensaje =');
+    // El aviso se suma al mensaje sin perder lo que decía (mensaje.ts; pr_message_shown)
+    expect(bandeja).toContain('if (carga.aviso) plan.mensaje = mensajeConAviso(plan.mensaje, carga.aviso);');
     expect(readFileSync('tools/director/mirar.ts', 'utf8')).toContain("if (args.includes('--carga')) {");
     // Los Estudios temporales de las pruebas y de la medición no abren el Studio real, ni heredan la barrera de la revisión
     const prueba2 = readFileSync('tools/director/estudioDePrueba.ts', 'utf8');

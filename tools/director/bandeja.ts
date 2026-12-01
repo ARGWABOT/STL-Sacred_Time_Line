@@ -134,6 +134,7 @@ import { archivosClaveAlDia, cambiosPorArchivo, candidatosClave, lineasDeArchivo
 import { lineasDeOtroIdioma } from '../../src/director/dosIdiomas.ts';
 import { lineasDelMapa, sinCommitDeGit } from '../../src/director/mapa.ts';
 import { gitEn } from '../../src/director/repositorio.ts';
+import { mensajeConAviso, mensajeEnForma, problemaDelMensaje, textoDelMensaje } from '../../src/director/mensaje.ts';
 import { aplicarParche } from '../../src/director/parche.ts';
 import { rotulosDeLaInterfaz } from '../../src/director/rotulosDelIdioma.ts';
 import { nombresEnOtroIdioma } from '../../src/director/nombresDeArchivo.ts';
@@ -798,15 +799,23 @@ if (args.includes('--listo')) {
     for (const r of respondido) console.error(`- «${r.linea.slice(0, 160)}» repeats the answer «${r.respuesta.slice(0, 120)}»`);
     process.exit(1);
   }
+  // El mensaje de la revisión siempre llega (pr_message_shown): uno que el Studio no podría mostrar no cierra, y uno que
+  // quedó como texto suelto se guarda en su forma
+  const sinMensaje = problemaDelMensaje(plan.mensaje);
+  if (sinMensaje) {
+    console.error(`Review not closed: the Studio cannot show your message («Comentarios del director»): ${sinMensaje}. Write it as \`"mensaje": { "fecha": "<YYYY-MM-DD>", "texto": "- **<topic>:** …" }\` (if there is nothing to comment, one sentence is enough).`);
+    process.exit(1);
+  }
+  plan.mensaje = mensajeEnForma(plan.mensaje);
   // «Comentarios del director» no repite «Lo que avanzamos»
-  const repetidas = mensajeRepite(plan.mensaje?.texto ?? '', plan.resumen?.avanzamos ?? []);
+  const repetidas = mensajeRepite(textoDelMensaje(plan.mensaje), plan.resumen?.avanzamos ?? []);
   if (repetidas.length) {
     console.error('Review not closed: the message («Comentarios del director») tells again what is already in «Lo que avanzamos». Remove it from the message, or say there only what is not an advance (why, a warning, what could not be done):');
     for (const r of repetidas) console.error(`- «${r.frase}» repeats «${r.linea.slice(0, 120)}»`);
     process.exit(1);
   }
   // …ni lo que ya dijo el comentario anterior: reescrito o alargado, el titular lo leería dos veces
-  const yaDicho = mensajeRepiteAnterior(plan.mensaje?.texto ?? '', guardado?.mensaje?.texto ?? '');
+  const yaDicho = mensajeRepiteAnterior(textoDelMensaje(plan.mensaje), textoDelMensaje(guardado?.mensaje));
   if (yaDicho.length) {
     console.error('Review not closed: the message («Comentarios del director») says again what the previous comment already said, and the Studio would show it again as new. Leave in the message only what is new (if there is nothing new to comment, one sentence is enough):');
     for (const r of yaDicho) console.error(`- «${r.frase}» repeats «${r.linea.slice(0, 120)}»`);
@@ -964,7 +973,7 @@ if (args.includes('--listo')) {
   console.log(carga.texto);
   // Cargó: esta es la versión que funciona, a la que «Volver a la versión que funcionaba» regresa (volver.ts; nmw9gq7sftit)
   if (carga.cargo && (await anotarVersionBuena(join(raiz, '.estudio'), gitDe(raiz)))) console.log('The Studio\'s code that loaded is now «the version that worked».');
-  if (carga.aviso) plan.mensaje = [typeof plan.mensaje === 'string' ? plan.mensaje.trim() : '', carga.aviso].filter(Boolean).join('\n');
+  if (carga.aviso) plan.mensaje = mensajeConAviso(plan.mensaje, carga.aviso);
   plan.revisado = new Date().toISOString();
   // El plan no crece sin fin: pasado el tope, lo cerrado antes de esta revisión sale solo al archivo
   let final = plan;

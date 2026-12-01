@@ -1,4 +1,5 @@
 import type { Plan } from './director.ts';
+import { mensajeEnForma } from './mensaje.ts';
 
 /**
  * Escribir el plan con cambios puntuales (propuesta aceptada pr_encargo_a_medida, «El director arma el contexto de cada
@@ -19,6 +20,7 @@ import type { Plan } from './director.ts';
  *   entre un parche y el otro, lo que la persona ya entregó o empezó quedaba sin su misión, y el Studio rechazaba cada
  *   decisión suya con «Hay una entrega de una misión que no está» (nota del titular nmvsv9ihxtit, 28 de octubre de 2026);
  * - lo demás del plan se reemplaza entero, y con null sale. `revisado` no: lo pone el cierre (--listo).
+ *   `mensaje` va como { fecha, texto }; uno que llega como texto suelto toma esa forma.
  */
 // `linea` también por clave: la meta guardada fuera de las fases (`linea.meta`, su lista y lo que mueve) la cambia el
 // director sin reescribir la historia de la línea (`fasesAntes`) (pd_una_sola_linea, t_decide_lista_meta)
@@ -89,7 +91,8 @@ export function aplicarParche(plan: Plan, parche: unknown): { plan: Plan; hecho:
       hecho.push(`${clave}: ${dichos.join(', ')}`);
     } else if (ENTEROS.includes(clave)) {
       if (valor === null) delete nuevo[clave];
-      else nuevo[clave] = valor;
+      // El mensaje como texto suelto toma su forma: así guardado, el Studio no lo mostraba (pr_message_shown)
+      else nuevo[clave] = clave === 'mensaje' ? mensajeEnForma(valor) : valor;
       hecho.push(clave);
     } else errores.push(`«${clave}» is not changed with a patch${clave === 'revisado' ? ': the closing sets it (--listo)' : ': it is not a key of the plan'}.`);
   }

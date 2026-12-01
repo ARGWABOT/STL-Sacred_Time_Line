@@ -1329,6 +1329,9 @@ describe('las skills de un proyecto no le dan permisos al director (pr_skills_ci
     const otra = { ...a, proyecto: 'otro' };
     expect(skillsPorLeer([a, vieja, otra], 'golf', '2026-10-28T00:00:00.000Z', undefined)).toEqual([a]);
     expect(skillsPorLeer([a, vieja, otra], 'golf', '2026-10-28T00:00:00.000Z', '- **Sobre la skill la-ajena:** la leí entera; no pide nada de más.')).toEqual([]);
+    // El mensaje llega entero, en su forma { fecha, texto }: se lee su texto (pr_message_shown)
+    expect(skillsPorLeer([a], 'golf', '2026-10-28T00:00:00.000Z', { fecha: '2026-10-29', texto: 'Leí la-ajena entera.' })).toEqual([]);
+    expect(skillsPorLeer([a], 'golf', '2026-10-28T00:00:00.000Z', { fecha: '2026-10-29', texto: 'Nada.' })).toEqual([a]);
     expect(skillsPorLeer(undefined, 'golf', '', '')).toEqual([]);
     const bandeja = readFileSync(join(__dirname, '..', '..', 'tools', 'director', 'bandeja.ts'), 'utf-8');
     expect(bandeja).toContain('const porLeer = skillsPorLeer((await leerLocal(raiz)).permisos?.skills, elegido, desde, plan.mensaje);');

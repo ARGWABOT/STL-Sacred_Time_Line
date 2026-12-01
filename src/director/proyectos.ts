@@ -27,6 +27,7 @@ import { avisoNormal, conConsulta, consultarVersion, tocaConsultar, type AvisoGu
 import { esPlanDeClaude, type PlanDeClaude } from './consumoDelPlan.ts';
 import { mensajeDeCuenta, sesionAprobada, type SesionAprobada } from './cuentaGit.ts';
 import { esIdioma, type Idioma } from './idioma.ts';
+import { textoDelMensaje } from './mensaje.ts';
 
 /** El prefijo de las rutas virtuales de los proyectos dentro del Estudio. */
 export const CARPETA = 'proyectos';
@@ -806,8 +807,9 @@ export async function cambiarAutorizados(raiz: string, cambiar: (antes: PermisoA
  * (pr_skills_cierre, punto 3): antes de usarla, el director lee cada una entera, en busca de órdenes escondidas, hooks o
  * herramientas de más, y dice en su mensaje qué encontró. `bandeja.ts --listo` no cierra sin eso. Pura.
  */
-export function skillsPorLeer(autorizadas: readonly SkillAutorizada[] | undefined, proyecto: string, desde: string, mensaje: string | undefined): SkillAutorizada[] {
-  return (autorizadas ?? []).filter((s) => s.proyecto === proyecto && s.cuando >= desde && !(mensaje ?? '').includes(s.nombre));
+export function skillsPorLeer(autorizadas: readonly SkillAutorizada[] | undefined, proyecto: string, desde: string, mensaje: unknown): SkillAutorizada[] {
+  const dicho = textoDelMensaje(mensaje);
+  return (autorizadas ?? []).filter((s) => s.proyecto === proyecto && s.cuando >= desde && !dicho.includes(s.nombre));
 }
 
 /** Cambia las skills de los proyectos que el director carga (Local › permisos.skills), con el candado; devuelve cómo quedan. */

@@ -38,6 +38,12 @@ describe('el plan, con cambios puntuales', () => {
     expect(plan.reservaCorta).toHaveProperty('titular');
   });
 
+  it('el mensaje que llega como texto suelto toma su forma, que es la que el Studio muestra (pr_message_shown)', () => {
+    const r = aplicarParche(plan, { mensaje: '- **Sobre esto:** uno.' });
+    expect(r.errores).toEqual([]);
+    expect(r.plan.mensaje).toEqual({ fecha: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), texto: '- **Sobre esto:** uno.' });
+  });
+
   it('el otro idioma de los textos cortos se suma por su clave, sin reescribir los demás (pd_nombres_dos_idiomas)', () => {
     const con = { ...plan, traducciones: { 'meta:texto': { es: 'La meta', en: 'The goal' } } } as unknown as Plan;
     const r = aplicarParche(con, { traducciones: { 'frente:x:nombre': { es: 'X', en: 'X' } } });

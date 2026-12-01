@@ -111,6 +111,7 @@ import {
   tieneRuta,
   opcionesQueSobranEnLaOrden,
 } from '../../src/director/director';
+import { textoDelMensaje } from '../../src/director/mensaje';
 import type { InfoRepositorio } from '../../src/director/repositorio';
 import { direccionDeSalida, rolQueReemplaza, type AtajoDelPaso } from '../../src/director/atajo';
 import { pestanaQaDelProyecto } from '../../src/director/funciones';
@@ -2833,7 +2834,7 @@ function seccionesDq(): SeccionDq[] {
   return [
     ...Object.keys(TITULOS_DQ).filter((id) => id.startsWith('r-')).map((id) => ({ id, titulo: TITULOS_DQ[id], items: respondidas.filter((x) => x.seccion === id).map((x) => x.texto) })),
     { id: 'avanzamos', titulo: TITULOS_DQ.avanzamos, items: r?.avanzamos ?? [] },
-    { id: 'director', titulo: TITULOS_DQ.director, items: temasDelMensaje(d.plan.mensaje?.texto ?? '') },
+    { id: 'director', titulo: TITULOS_DQ.director, items: temasDelMensaje(textoDelMensaje(d.plan.mensaje)) },
   ].filter((s) => s.items.length);
 }
 

@@ -8,6 +8,7 @@ import { CASOS_FIJOS, type CasoFijo } from './casosFijos.ts';
 import type { Nota, Plan } from './director.ts';
 import type { Idioma } from './idioma.ts';
 import { SITUACIONES } from './medicion.ts';
+import { textoDelMensaje } from './mensaje.ts';
 
 /** La nota del modelo que califica un caso con su pauta. */
 export interface Calificacion {
@@ -294,7 +295,7 @@ export function loQueDejo(plan: Plan, antes: Plan): Record<string, unknown> {
       proposals: cambiados(plan.propuestas, antes.propuestas),
       directorQueue: plan.colaDirector ?? [],
       shortBatch: plan.reservaCorta ?? null,
-      message: plan.mensaje?.texto ?? '',
+      message: textoDelMensaje(plan.mensaje),
       summary: plan.resumen ?? null,
     },
   };
