@@ -2724,7 +2724,7 @@ export function servidorDirector(): Plugin {
                 nota: t('qa.nota'), captura: t('qa.captura'), volver: t('qa.volver'),
                 plegar: t('qa.plegar'), desplegar: t('qa.desplegar'), mover: t('qa.mover'),
                 dispositivos: t('qa.dispositivos'), escritorio: t('qa.disp.escritorio'), tableta: t('qa.disp.tableta'), telefono: t('qa.disp.telefono'), avisoDispositivo: t('qa.avisoDispositivo'),
-                auto: t('qa.auto'), autoAyuda: t('qa.auto.ayuda'), autoCerrar: t('qa.auto.cerrar'), autoCerrarVista: t('qa.auto.cerrarVista'), autoAhora: t('qa.auto.ahora'),
+                auto: t('qa.auto'), autoAyuda: t('qa.auto.ayuda'), autoCerrar: t('qa.auto.cerrar'),
               },
               ...(esDispositivoQa(dispositivoDelPaso) ? { dispositivo: dispositivoDelPaso } : {}),
               // «Auto-run», solo con un guion que valga (pd_auto_qa)

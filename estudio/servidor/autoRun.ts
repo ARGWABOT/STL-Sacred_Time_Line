@@ -1,7 +1,7 @@
 // «Auto-run» en el servidor del Studio (pedido pd_auto_qa; la ruta «/auto» de api.ts): corre el guion de un paso, que
-// sale del plan y nunca de la petición, con los mismos candados que «/atajo» y «/qa», uno a la vez, y da lo que se ve mientras
-// corre (la acción de ahora y la página, en vivo y con la marca de donde oprime: pr_auto_in_place) y su resultado. Lo muestra la
-// pestaña de QA en el lugar de la página (qa.ts, qaPagina.ts, autoPanel.ts). Cada
+// sale del plan y nunca de la petición, con los mismos candados que «/atajo» y «/qa», uno a la vez, oculto, y da en qué acción va
+// y su resultado, sin la página (pd_auto_hazlo_tu, que reemplaza la vista en vivo de pr_auto_in_place). Lo dice la pestaña de QA
+// en su director flotante y en su panel (qa.ts, qaPagina.ts, autoPanel.ts). Cada
 // corrida queda guardada con sus capturas para la revisión (trozo 5: corridasDeAuto.ts), donde las compara el director.
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -18,19 +18,16 @@ export type FallaDeAuto = FallaDelCandado | 'sinGuion' | 'ocupado';
 export interface PasoDeAuto { proyecto: string; mision: string; paso: number }
 
 /**
- * Lo que se ve de una corrida: en cuál acción va, la página (JPEG en base64), en vivo mientras corre y, terminada, cómo le fue. Sus
- * capturas no van a la pestaña: las compara el director (nmx3p7n8btit). `id`: con él quedó guardada para la revisión; sin él, no se
- * pudo guardar. `marca`: dónde oprime la acción de ahora, como parte del ancho y del alto de la página a la vista (de 0 a 1).
- * `tamano`: el de esa página. `dispositivo`: la vista en que corre. `n`: crece con cada cambio, para preguntar por lo que sigue.
+ * Lo que se sabe de una corrida, que corre oculta (pd_auto_hazlo_tu, nmx53fupltit): en cuál acción va y, terminada, cómo le fue.
+ * Ninguna página va a la pestaña, ni en vivo ni al final: las capturas las compara el director (nmx3p7n8btit). `id`: con él quedó
+ * guardada para la revisión; sin él, no se pudo guardar. `dispositivo`: la vista en que corre. `n`: crece con cada cambio, para
+ * preguntar por lo que sigue.
  */
 export interface VistaDeAuto {
   corriendo: boolean;
   accion: number;
   total: number;
-  foto: string | null;
   resultado: { ok: boolean; falla?: ResultadoDelGuion['falla']; id?: string } | null;
-  marca: { x: number; y: number } | null;
-  tamano: { ancho: number; alto: number } | null;
   dispositivo: DispositivoQa;
   n: number;
 }
@@ -62,7 +59,7 @@ export class AutoRun {
     if (falla) return falla;
     if (problemaDelGuion(x.auto, x.atajo, pagina)) return 'sinGuion';
     if (this.#vista?.corriendo) return 'ocupado';
-    const vista: VistaDeAuto = { corriendo: true, accion: 0, total: (x.auto as unknown[]).length, foto: null, resultado: null, marca: null, tamano: null, dispositivo: x.pantalla?.dispositivo ?? 'escritorio', n: 1 };
+    const vista: VistaDeAuto = { corriendo: true, accion: 0, total: (x.auto as unknown[]).length, resultado: null, dispositivo: x.pantalla?.dispositivo ?? 'escritorio', n: 1 };
     this.#de = x.de;
     this.#vista = vista;
     void this.#correr(vista, x);
@@ -82,37 +79,27 @@ export class AutoRun {
       }
     };
     let resultado: NonNullable<VistaDeAuto['resultado']>;
+    // La página al empezar cada acción, solo para guardar dónde se detuvo: nunca va a la pestaña
+    let ultima: string | null = null;
     try {
       // Desde que empieza: si el Studio se apaga a la mitad, la revisión lo sabe
       guardar();
+      // Sin vista en vivo (sin alVer, alMedir ni alOprimir): el navegador no transmite la página mientras corre
       const r = await reproducirGuion({
         guion: x.auto, carpeta, ...(x.atajo === undefined && x.pagina ? { pagina: x.pagina } : { atajo: x.atajo, conPuerta: true }),
         ...(x.navegador !== undefined ? { navegador: x.navegador } : {}),
         ...(x.pantalla ? { pantalla: { ancho: x.pantalla.ancho, alto: x.pantalla.alto } } : {}),
         alAvanzar: (p) => {
-          // La marca es de la acción que oprime: con la siguiente se va
-          if (vista.accion !== p.accion) vista.marca = null;
+          if (p.foto) ultima = p.foto;
+          if (vista.accion === p.accion) return;
           vista.accion = p.accion;
-          if (p.foto) vista.foto = p.foto;
-          vista.n++;
-        },
-        alMedir: (tamano) => {
-          vista.tamano = tamano;
-          vista.n++;
-        },
-        alVer: (foto) => {
-          vista.foto = foto;
-          vista.n++;
-        },
-        alOprimir: (marca) => {
-          vista.marca = marca;
           vista.n++;
         },
       });
       resultado = { ok: r.ok, ...(r.falla ? { falla: r.falla } : {}) };
       corrida.capturas = r.capturas.map((c) => ({ accion: c.accion, espera: c.espera, archivo: c.archivo.slice(carpeta.length + 1) }));
-      if (!r.ok && vista.foto) {
-        await writeFile(join(carpeta, 'al-detenerse.jpg'), Buffer.from(vista.foto, 'base64')).then(() => (corrida.quedo = 'al-detenerse.jpg')).catch(() => {});
+      if (!r.ok && ultima) {
+        await writeFile(join(carpeta, 'al-detenerse.jpg'), Buffer.from(ultima, 'base64')).then(() => (corrida.quedo = 'al-detenerse.jpg')).catch(() => {});
       }
     } catch (e) {
       resultado = { ok: false, falla: fallaDe(e, vista.accion) };
@@ -122,7 +109,6 @@ export class AutoRun {
     corrida.fin = ahora();
     if (guardar()) resultado.id = corrida.id;
     vista.resultado = resultado;
-    vista.marca = null;
     vista.corriendo = false;
     vista.n++;
   }
@@ -134,7 +120,7 @@ export class AutoRun {
   }
 
   /**
-   * Lo que sigue a lo que la pestaña ya vio (`desde`): responde apenas cambia, o sin foto si en un momento no cambió nada. Sin
+   * Lo que sigue a lo que la pestaña ya vio (`desde`): responde apenas cambia, o lo mismo si en un momento no cambió nada. Sin
    * `desde` (la pestaña acaba de cargar), lo de ahora.
    */
   async siguiente(de: PasoDeAuto, direccion: string | undefined, desde: number | null): Promise<VistaDeAuto | null | 'deAfuera'> {
@@ -142,8 +128,7 @@ export class AutoRun {
     for (;;) {
       const v = this.vista(de, direccion);
       if (v === null || v === 'deAfuera') return v;
-      if (desde === null || v.n !== desde || !v.corriendo) return { ...v };
-      if (Date.now() >= hasta) return { ...v, foto: null };
+      if (desde === null || v.n !== desde || !v.corriendo || Date.now() >= hasta) return { ...v };
       await new Promise((ok) => setTimeout(ok, MIRAR_MS));
     }
   }

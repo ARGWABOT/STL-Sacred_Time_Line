@@ -1,15 +1,15 @@
 // La página de la pestaña de QA, en el navegador (pd_pestana_qa; nmwplyqprtit, nmwpnvo38tit): «Tomar fotonota» congela la
 // vista, deja rayarla en rojo mientras se graba lo que se dice (capturaQa.ts › fotonota) y manda al Buzón del proyecto
 // el audio con sus fotos, ligado al paso que abrió la pestaña y a la página. Solo voz: la fotonota no lleva texto.
-// Y «Auto-run» (pd_auto_qa): espera a que la página del marco cargue, empieza la corrida del paso, pregunta cómo va y la muestra
-// en vivo en el lugar de la página (autoPanel.ts); al terminar, la página vuelve y el botón de su panel lleva a la misión.
+// Y «Auto-run» (pd_auto_qa, pd_auto_hazlo_tu): espera a que la página del marco cargue, empieza la corrida del paso, oculta, y
+// dice en el director flotante en qué acción va (autoPanel.ts); al terminar da el veredicto y, si pasó, vuelve sola a la misión.
 import { fotonota, congelarVista } from './capturaQa';
 import { enDatos } from './grabadora';
 import { ponerIdioma, t as tx } from './textos';
 import { esIdioma } from '../../src/director/idioma';
 import type { AccionQa } from '../../src/director/autoQa';
 import type { VistaDeAuto } from '../servidor/autoRun';
-import { corridaAuto, esperaDeLaPagina, estiloDeLaMarca, estiloDeLaVista, fotoDeAuto, fraseAuto, lineaDeAuto, panelAuto } from './autoPanel';
+import { corridaAuto, esperaDeLaPagina, fraseAuto, lineaDeAuto, panelAuto, textoDeCuenta } from './autoPanel';
 import { MARCA_CARGADA, RUTA_ATAJO_VIVO, RUTA_AUTO, RUTA_NOTA_QA, TIPO_FOTONOTA } from './qa';
 
 const datos = JSON.parse(document.getElementById('qa-datos')?.textContent ?? '{}') as { proyecto: string; mision: string; paso: number; pasoTexto: string; auto?: AccionQa[]; local?: boolean };
@@ -66,71 +66,54 @@ if (datos.auto && panel) {
   const poner = (html: string) => {
     if (pintado !== html) contenido.innerHTML = pintado = html;
   };
-  // Mientras corre, la vista en vivo ocupa el lugar de la página (pr_auto_in_place); cerrarla no detiene la corrida, y el botón la
-  // vuelve a mostrar. Al terminar, o si algo falla, la página vuelve y el panel lo dice
-  const vista = document.querySelector<HTMLElement>('[data-qa-vista]')!;
-  const linea = vista.querySelector<HTMLElement>('[data-qa-vista-linea]')!;
-  const lienzo = vista.querySelector<HTMLElement>('[data-qa-vista-lienzo]')!;
-  const foto = vista.querySelector<HTMLImageElement>('[data-qa-vista-foto]')!;
-  const marca = vista.querySelector<HTMLElement>('[data-qa-vista-marca]')!;
-  let cerrada = false;
-  const escribir = (frase: string) => {
-    if (linea.textContent !== frase) linea.textContent = frase;
+  // Corre oculto (pd_auto_hazlo_tu): la página se queda donde está y el director flotante dice en qué acción va. Al terminar, el
+  // panel da el veredicto; si pasó, cuenta 3, 2, 1 y oprime «Volver a mi misión» solo; si se detuvo, el botón se queda
+  const progreso = (frase: string) => {
+    if (estado.textContent !== frase) estado.textContent = frase;
   };
-  const mostrarVista = (v: VistaDeAuto) => {
-    panel.hidden = true;
-    vista.hidden = cerrada;
-    escribir(lineaDeAuto(v, acciones, document.documentElement.getAttribute('data-qa-dispositivo') ?? 'escritorio'));
-    const src = fotoDeAuto(v.foto);
-    // Sin foto nueva queda la que estaba
-    if (src) foto.src = src;
-    vista.classList.toggle('con-foto', foto.hasAttribute('src'));
-    vista.classList.toggle('aparato', v.dispositivo !== 'escritorio');
-    const estilo = estiloDeLaVista(v);
-    if (lienzo.getAttribute('style') !== estilo) lienzo.setAttribute('style', estilo);
-    const donde = estiloDeLaMarca(v.marca);
-    marca.hidden = !donde;
-    if (donde && marca.getAttribute('style') !== donde) marca.setAttribute('style', donde);
-  };
-  const volverALaPagina = () => {
-    vista.hidden = true;
-    vista.classList.remove('con-foto');
-    foto.removeAttribute('src');
-    marca.hidden = true;
-  };
+  const volverALaMision = () => director.querySelector<HTMLButtonElement>('[data-qa-volver]')?.click();
   const corrida = corridaAuto({
     comoVa: (desde) => pedir(undefined, desde),
     // Solo cuál paso: el guion lo toma el servidor del plan
     empezar: () => pedir({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ proyecto: datos.proyecto, mision: datos.mision, paso: datos.paso }) }),
-    pintar: (v) => {
-      if (v.corriendo) return mostrarVista(v);
-      volverALaPagina();
+    pintar: (v: VistaDeAuto) => {
+      if (v.corriendo) {
+        panel.hidden = true;
+        return progreso(lineaDeAuto(v, acciones));
+      }
+      progreso('');
       poner(panelAuto(v, acciones));
       panel.hidden = false;
     },
     decir: (frase, falla = true) => {
       if (!falla) {
         panel.hidden = true;
-        vista.hidden = cerrada;
-        return escribir(frase);
+        return progreso(frase);
       }
-      volverALaPagina();
+      progreso('');
       poner(fraseAuto(frase));
       panel.hidden = false;
     },
-    mostrar: () => (cerrada = false),
+    mostrar: () => {},
     pausa,
+    cuenta: (n) => {
+      const linea = contenido.querySelector<HTMLElement>('[data-qa-auto-cuenta]');
+      if (linea) linea.textContent = textoDeCuenta(n);
+    },
+    volver: volverALaMision,
   });
   const boton = director.querySelector<HTMLButtonElement>('[data-qa-auto]')!;
   boton.addEventListener('click', () => void corrida.oprimir());
-  panel.querySelector('[data-qa-auto-cerrar]')?.addEventListener('click', () => (panel.hidden = true));
-  vista.querySelector('[data-qa-vista-cerrar]')?.addEventListener('click', () => {
-    cerrada = true;
-    vista.hidden = true;
+  panel.querySelector('[data-qa-auto-cerrar]')?.addEventListener('click', () => {
+    corrida.pararCuenta();
+    panel.hidden = true;
   });
   contenido.addEventListener('click', (e) => {
     const x = e.target as HTMLElement;
-    if (x.closest('[data-qa-auto-volver]')) director.querySelector<HTMLButtonElement>('[data-qa-volver]')?.click();
+    if (x.closest('[data-qa-auto-volver]')) {
+      corrida.pararCuenta();
+      volverALaMision();
+    }
   });
   // El botón espera a la página del marco, que se marca al cargar desde que se lee (qa.ts › MARCA_CARGADA), y a la aplicación
   // local; si el Studio no dice si vive (por un candado), el botón se activa y al oprimirlo lo dice en palabras

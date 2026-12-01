@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { navegadorDeAqui } from '../../tools/director/reproducirQa.ts';
 import { carpetaDeCorrida, leerAuto } from '../../src/director/corridasDeAuto.ts';
-import { AutoRun } from './autoRun.ts';
+import { AutoRun, type VistaDeAuto } from './autoRun.ts';
 
 const navegador = navegadorDeAqui();
 const carpeta = mkdtempSync(join(tmpdir(), 'stl-auto-servidor-'));
@@ -99,39 +99,33 @@ describe('los candados de «Auto-run»', () => {
 });
 
 describe.skipIf(!navegador)('una corrida de verdad', () => {
-  it('entra por la puerta, dice en cuál acción va con la página, deja las capturas, no deja correr otro a la vez y cierra la sesión', async () => {
+  it('entra por la puerta, dice en cuál acción va sin la página, deja las capturas, no deja correr otro a la vez y cierra la sesión', async () => {
     const a = new AutoRun();
     expect(a.empezar(base())).toBeNull();
     expect(a.empezar({ ...base(), de: { ...de, paso: 1 } })).toBe('ocupado');
     expect(a.vista(de, '127.0.0.1')).toMatchObject({ corriendo: true, total: 4, resultado: null });
     expect(a.vista({ ...de, paso: 1 }, '127.0.0.1')).toBeNull();
-    // La pestaña pregunta por lo que sigue a lo que ya vio: la vista en vivo, con la marca del botón y el tamaño (pr_auto_in_place)
-    const marcas: unknown[] = [];
+    // La pestaña pregunta por lo que sigue a lo que ya vio: solo en cuál acción va, sin la página ni la marca (pd_auto_hazlo_tu)
+    const acciones: number[] = [];
+    const campos = new Set<string>();
     let desde: number | null = null;
-    let cuadros = 0;
     for (let i = 0; i < 500; i++) {
       const s = await a.siguiente(de, '::1', desde);
       if (!s || s === 'deAfuera') throw new Error('se perdió la vista');
       desde = s.n;
-      if (s.foto) cuadros++;
-      if (s.marca) marcas.push([s.accion, s.marca, s.tamano]);
+      Object.keys(s).forEach((k) => campos.add(k));
+      if (s.corriendo && acciones.at(-1) !== s.accion) acciones.push(s.accion);
       if (!s.corriendo) break;
     }
-    expect(cuadros).toBeGreaterThan(2);
-    const [accion, marca, tamano] = marcas[0] as [number, { x: number; y: number }, { ancho: number; alto: number }];
-    expect(accion).toBe(2);
-    // El botón está arriba a la izquierda, con su tamaño de siempre, en la ventana de siempre (1440 menos su marco, si tiene)
-    expect(tamano.ancho).toBeGreaterThan(1350);
-    expect(marca.x * tamano.ancho).toBeGreaterThan(8);
-    expect(marca.x * tamano.ancho).toBeLessThan(80);
-    expect(marca.y * tamano.alto).toBeGreaterThan(20);
-    expect(marca.y * tamano.alto).toBeLessThan(100);
+    expect([...campos].sort()).toEqual(['accion', 'corriendo', 'dispositivo', 'n', 'resultado', 'total']);
+    expect(acciones.filter((x) => x > 0)).toEqual([...acciones.filter((x) => x > 0)].sort((x, y) => x - y));
+    expect(acciones.at(-1)).toBeGreaterThanOrEqual(3);
     expect(await a.siguiente(de, '192.168.1.20', desde)).toBe('deAfuera');
     expect(await a.siguiente({ ...de, paso: 1 }, '::1', null)).toBeNull();
     const v = await terminada(a);
     expect(v.resultado?.falla).toBeUndefined();
-    expect(v).toMatchObject({ corriendo: false, accion: 4, resultado: { ok: true }, marca: null, dispositivo: 'escritorio' });
-    expect(Buffer.from(v.foto ?? '', 'base64').subarray(0, 2).toString('hex')).toBe('ffd8');
+    expect(v).toMatchObject({ corriendo: false, accion: 4, resultado: { ok: true }, dispositivo: 'escritorio' });
+    expect(v).not.toHaveProperty('foto');
     expect(visitas.find((x) => x.startsWith('/__stl/puerta?'))).toContain('rol=gerente');
     expect(visitas).toContain('/__stl/puerta/salir');
     // Queda guardada con sus capturas para el director (trozo 5), y a la pestaña no le llegan (nmx3p7n8btit)
@@ -160,23 +154,27 @@ describe.skipIf(!navegador)('una corrida de verdad', () => {
     expect((await terminada(a)).resultado).toMatchObject({ ok: true });
   }, 60_000);
 
-  it('un paso que nombra un teléfono corre en su pantalla, y sin nada nuevo la pregunta responde sin foto (pr_auto_in_place)', async () => {
+  it('un paso que nombra un teléfono corre en su pantalla; sin nada nuevo la pregunta responde lo mismo, y al detenerse guarda dónde (pd_auto_hazlo_tu)', async () => {
     const a = new AutoRun();
     const quieto = [{ hace: 'esperar', ve: 'Never there', segundos: 4 }, { hace: 'captura', espera: 'x' }];
     expect(a.empezar({ ...base(), auto: quieto, pantalla: { dispositivo: 'telefono', ancho: 390, alto: 844 } })).toBeNull();
     let desde: number | null = null;
-    let sinFoto = 0;
-    let ultima: unknown = null;
+    let igual = 0;
+    let ultima: VistaDeAuto | null = null;
     for (let i = 0; i < 300; i++) {
       const s = await a.siguiente(de, '::1', desde);
       if (!s || s === 'deAfuera') throw new Error('se perdió la vista');
-      if (s.n === desde && s.corriendo && !s.foto) sinFoto++;
+      if (s.n === desde && s.corriendo) igual++;
       desde = s.n;
       ultima = s;
       if (!s.corriendo) break;
     }
-    expect(ultima).toMatchObject({ corriendo: false, dispositivo: 'telefono', tamano: { ancho: 390, alto: 844 }, resultado: { ok: false, falla: { codigo: 'noSeVio' } } });
-    expect(sinFoto).toBeGreaterThan(0);
+    expect(ultima).toMatchObject({ corriendo: false, dispositivo: 'telefono', resultado: { ok: false, falla: { codigo: 'noSeVio' } } });
+    expect(igual).toBeGreaterThan(0);
+    // La página donde se detuvo queda para el director, nunca para la pestaña
+    expect(ultima).not.toHaveProperty('foto');
+    const id = ultima!.resultado!.id!;
+    expect(leerAuto(carpeta, 'tienda').find((c) => c.id === id)?.quedo).toBe('al-detenerse.jpg');
   }, 60_000);
 
   it('una puerta que no abre la sesión lo dice, sin correr el guion', async () => {
