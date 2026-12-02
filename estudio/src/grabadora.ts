@@ -384,13 +384,45 @@ export const sumarOido = (a: Oido, b: Oido): Oido => ({ ...OIDO_VACIO, muestras:
 export const nivelDePista = (nivel: number, silenciada: boolean): number => (silenciada ? 0 : nivel);
 
 /**
- * Mientras graba: es el comienzo de la grabación (nada guardado antes, `antes`), pasaron sus primeros segundos y no ha
- * llegado sonido. Se detiene ahí. Un fragmento añadido nunca se detiene: la persona ya mostró que su micrófono oye. Pura.
+ * Un micrófono apagado que entrega silencio digital (su piso, exactamente cero: un micrófono encendido siempre trae algo
+ * de ruido) con unos golpes sueltos y bajos encima. No es sonido. Lo dejó la nota del titular nmx6qfll3tit (2 de
+ * diciembre de 2026): 278 segundos con el micrófono apagado, piso 0,00000, pico 0,00424 y 2 muestras «con sonido»; con
+ * dos golpes en vez de uno, el seguro de los primeros segundos lo tomó por voz y la grabación siguió. Pura.
  */
-export const microfonoSinSonido = (o: Oido, segundos: number, antes: Oido = OIDO_VACIO): boolean => !antes.muestras && segundos >= SEGUNDOS_SIN_SONIDO && o.muestras > 0 && o.conSonido <= MUESTRAS_SUELTAS;
+export const apagadoConGolpes = (o: Oido): boolean =>
+  o.muestras >= MUESTRAS_PARA_EL_PISO && o.piso === 0 && o.conSonido <= MUESTRAS_DE_UN_RUIDO && o.pico < NIVEL_QUE_SIEMPRE_SUENA;
+
+/**
+ * Mientras graba: es el comienzo de la grabación (nada guardado antes, `antes`), pasaron sus primeros segundos y no ha
+ * llegado sonido (o solo golpes sobre un micrófono apagado). Se detiene ahí. Lo que pase después lo mira
+ * sinSonidoReciente, en cualquier fragmento. Pura.
+ */
+export const microfonoSinSonido = (o: Oido, segundos: number, antes: Oido = OIDO_VACIO): boolean =>
+  !antes.muestras && segundos >= SEGUNDOS_SIN_SONIDO && o.muestras > 0 && (o.conSonido <= MUESTRAS_SUELTAS || apagadoConGolpes(o));
+
+/**
+ * Sin sonido de verdad durante este rato, en cualquier punto de cualquier fragmento, la grabación se detiene sola y lo
+ * dice (nota del titular nmx6qfll3tit: el seguro solo miraba los primeros 8 segundos, y una grabación de más de 4 minutos
+ * siguió con el micrófono apagado). Lo dicho antes se conserva. Una pausa para pensar, más corta, no la detiene.
+ */
+export const SEGUNDOS_SIN_VOZ = 30;
+/** Una muestra reciente del fragmento: en qué segundo llegó y si traía sonido sobre el piso. */
+export type MuestraReciente = { s: number; sonido: boolean };
+/** Desde qué nivel una muestra trae sonido con lo oído hasta ahora (su piso). Pura. */
+export const umbralDeOido = (o: Oido): number => umbralSobre(o.piso);
+/**
+ * Mientras graba, en cualquier momento: el fragmento lleva al menos SEGUNDOS_SIN_VOZ y en esos últimos segundos no llegó
+ * más que un ruido suelto (MUESTRAS_DE_UN_RUIDO). Cuenta por segundos, no por muestras: con la pestaña en segundo plano
+ * el navegador toma menos (en la grabación de la nota, 376 en 278 segundos). `ahora`, los segundos del fragmento. Pura.
+ */
+export function sinSonidoReciente(recientes: readonly MuestraReciente[], ahora: number): boolean {
+  if (ahora < SEGUNDOS_SIN_VOZ) return false;
+  const desde = ahora - SEGUNDOS_SIN_VOZ;
+  return recientes.filter((m) => m.s > desde && m.sonido).length <= MUESTRAS_DE_UN_RUIDO;
+}
 
 /** Al terminar un fragmento añadido: lo grabado no trae sonido, o quedó casi en silencio total. Pura. */
-export const grabacionCallada = (o: Oido): boolean => o.conSonido <= MUESTRAS_SUELTAS || (o.conSonido <= MUESTRAS_DE_UN_RUIDO && o.conSonido / o.muestras <= PARTE_CASI_SILENCIO);
+export const grabacionCallada = (o: Oido): boolean => o.conSonido <= MUESTRAS_SUELTAS || apagadoConGolpes(o) || (o.conSonido <= MUESTRAS_DE_UN_RUIDO && o.conSonido / o.muestras <= PARTE_CASI_SILENCIO);
 
 /** Qué se hace con un fragmento al terminar: se guarda, sale solo él, o sale todo porque no había nada antes. */
 export type DestinoDelFragmento = 'guardar' | 'quitar_fragmento' | 'descartar_todo';
@@ -402,7 +434,7 @@ export type DestinoDelFragmento = 'guardar' | 'quitar_fragmento' | 'descartar_to
  * guardados. Pura.
  */
 export function destinoDelFragmento(antes: Oido, fragmento: Oido): DestinoDelFragmento {
-  if (!antes.muestras) return fragmento.conSonido <= MUESTRAS_SUELTAS ? 'descartar_todo' : 'guardar';
+  if (!antes.muestras) return fragmento.conSonido <= MUESTRAS_SUELTAS || apagadoConGolpes(fragmento) ? 'descartar_todo' : 'guardar';
   return grabacionCallada(fragmento) ? 'quitar_fragmento' : 'guardar';
 }
 
@@ -496,6 +528,11 @@ export class Grabadora {
   private colaMuda: number | null = null;
   /** Lo que hay que decir cuando el audio ya esté listo otra vez (salió un fragmento sin sonido). */
   private avisoPendiente: string | null = null;
+  /** Las muestras de los últimos segundos del fragmento, para el seguro de en medio (sinSonidoReciente). */
+  private recientes: MuestraReciente[] = [];
+  /** Se detuvo sola por no oír sonido en medio: lo dicho queda y, cuando el audio esté listo, se dice por qué paró. */
+  private cortadoSinSonido = false;
+  private avisoAlDetener: string | null = null;
   blob: Blob | null = null;
   /**
    * Lo que se hace apenas se detiene la grabación, con lo grabado hasta ahí: «Corregir la nota» empieza a transcribirlo en
@@ -603,6 +640,10 @@ export class Grabadora {
     const nivel = nivelDePista(Math.max(nivelDeMuestra(a.datos), this.pico), silenciada);
     this.pico = 0;
     this.oidoFragmento = oirMuestra(this.oidoFragmento, nivel);
+    // Para el seguro de en medio: solo los últimos segundos que mira
+    const s = this.segundos - this.previos;
+    this.recientes.push({ s, sonido: nivel >= umbralDeOido(this.oidoFragmento) });
+    while (this.recientes.length && this.recientes[0].s <= s - SEGUNDOS_SIN_VOZ - 1) this.recientes.shift();
   }
 
   /**
@@ -625,7 +666,10 @@ export class Grabadora {
       this.colaMuda = null;
       this.oidoAntes = sumarOido(this.oidoAntes, this.oidoFragmento);
       this.previos = this.segundos;
+      // Se detuvo sola en medio: lo dicho queda, y se dice por qué paró apenas el audio esté listo
+      if (this.cortadoSinSonido) this.avisoAlDetener = t('grabadora.sinSonidoEnMedio', { s: SEGUNDOS_SIN_VOZ });
     }
+    this.cortadoSinSonido = false;
     this.oidoFragmento = OIDO_VACIO;
     return true;
   }
@@ -688,12 +732,19 @@ export class Grabadora {
     this.oidoFragmento = OIDO_VACIO;
     this.pistaSilenciada = false;
     this.pico = 0;
+    this.recientes = [];
+    this.cortadoSinSonido = false;
     this.marcaFragmento = this.trozos.length;
     this.reloj = setInterval(() => {
       this.segundos = this.previos + (Date.now() - this.inicio) / 1000;
       this.oir();
       // Sin sonido en los primeros segundos de la grabación: se detiene sola, y lo vacío no queda (cerrarFragmento)
       if (microfonoSinSonido(this.oidoFragmento, this.segundos - this.previos, this.oidoAntes)) return this.parar();
+      // Y en cualquier punto, en cualquier fragmento: sin sonido de verdad un rato, se detiene y lo dice (nmx6qfll3tit)
+      if (sinSonidoReciente(this.recientes, this.segundos - this.previos)) {
+        this.cortadoSinSonido = true;
+        return this.parar();
+      }
       if (this.segundos >= MAX_SEGUNDOS) this.parar();
       const t = this.caja.querySelector('[data-tiempo]');
       if (t) t.textContent = mmss(this.segundos);
@@ -734,6 +785,13 @@ export class Grabadora {
       // Salió un fragmento sin sonido: el audio es el de antes, ya transcrito, y solo se dice qué pasó
       if (aviso) return this.avisar(aviso);
       this.alDetener?.(this.blob);
+      // Paró sola en medio por no oír sonido: lo dice aquí y arriba de todo, para que nadie siga hablando sin grabar
+      const corte = this.avisoAlDetener;
+      this.avisoAlDetener = null;
+      if (corte) {
+        this.avisar(corte);
+        window.dispatchEvent(new CustomEvent(GRABACION_MUDA, { detail: corte }));
+      }
     };
   }
 

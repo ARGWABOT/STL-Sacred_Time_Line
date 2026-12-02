@@ -807,6 +807,7 @@ export const en: Record<keyof typeof es, Texto> = {
   'dq.pestanaIdeas': 'Ideas',
   'dq.pestanaRuta': 'The roadmap',
   'grabadora.sinSonido': "No sound reached me from the microphone, so I discarded the recording: check that it isn't muted and record again.",
+  'grabadora.sinSonidoEnMedio': "I stopped the recording: no sound had reached me from the microphone for {s} seconds. What you said before is still here; check that the microphone isn't off or muted and add what's missing.",
   'grabadora.fragmentoMudo': "That part had no sound, so it wasn't kept; what you recorded before is still here. Check your microphone and add it again.",
   // “Model & usage”: its tabs (the director, permissions, settings, usage, the measurement)
   'modelo.nombre': 'Model & usage',

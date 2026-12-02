@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { t } from './textos';
-import { antesDeCerrarConClicFuera, antesDeGrabar, antesDeOtroSobre, arreglarDuracion, destinoDelFragmento, grabacionCallada, marcaDeCampos, microfonoSinSonido, modalDeArriba, nivelDeMuestra, nivelDePista, OIDO_VACIO, oirMuestra, ordenDeApertura, pisoDeNiveles, reemplazarMarcado, repartirDictado, sumarDictado, sumarOido, trozosConservados, vuelveAlFrente, type EstadoGrabacion, type Oido } from './grabadora';
+import { antesDeCerrarConClicFuera, antesDeGrabar, antesDeOtroSobre, apagadoConGolpes, arreglarDuracion, destinoDelFragmento, grabacionCallada, marcaDeCampos, microfonoSinSonido, modalDeArriba, nivelDeMuestra, nivelDePista, OIDO_VACIO, oirMuestra, ordenDeApertura, pisoDeNiveles, reemplazarMarcado, repartirDictado, SEGUNDOS_SIN_VOZ, sinSonidoReciente, sumarDictado, sumarOido, trozosConservados, vuelveAlFrente, type EstadoGrabacion, type MuestraReciente, type Oido } from './grabadora';
+import { en } from './textos/en';
+import { es } from './textos/es';
 
 describe('la grabadora avisa si el micrófono no le entrega sonido (propuesta aceptada pr_grabadora_muda)', () => {
   // Una señal de esa amplitud: la onda que llega, alternando el signo
@@ -57,7 +59,52 @@ describe('la grabadora avisa si el micrófono no le entrega sonido (propuesta ac
     expect(destinoDelFragmento(OIDO_VACIO, bajoYPausa)).toBe('guardar');
   });
 
-  it('un fragmento añadido nunca detiene la grabación: el micrófono ya mostró que oye, y si no trae sonido, solo no queda', () => {
+  it('lo que dejó la grabación de la nota nmx6qfll3tit: micrófono apagado, piso 0, dos golpes de pico 0,00424; se detiene a los 8 segundos y se descarta', () => {
+    // Como en la bitácora: con la pestaña en segundo plano, poco más de una muestra por segundo; dos golpes al empezar
+    const apagado = oir([senal(0.00424), senal(0.0031), ...veces(9, senal(0))]);
+    expect(apagado.piso).toBe(0);
+    expect(apagado.conSonido).toBe(2);
+    expect(apagadoConGolpes(apagado)).toBe(true);
+    expect(microfonoSinSonido(apagado, 8)).toBe(true);
+    expect(destinoDelFragmento(OIDO_VACIO, apagado)).toBe('descartar_todo');
+    // Y los 278 segundos enteros (376 muestras, 2 con sonido) tampoco habrían quedado
+    const entero = oir([senal(0.00424), senal(0.0031), ...veces(374, senal(0))]);
+    expect(entero).toMatchObject({ muestras: 376, conSonido: 2, piso: 0 });
+    expect(destinoDelFragmento(OIDO_VACIO, entero)).toBe('descartar_todo');
+    // Una voz real que cae en ceros (pico de voz) sí queda: no es un micrófono apagado
+    expect(apagadoConGolpes(oir([...veces(2, senal(0.1)), ...veces(40, senal(0))]))).toBe(false);
+  });
+
+  it('en cualquier punto, sin sonido de verdad 30 segundos, se detiene; una pausa más corta no (nmx6qfll3tit)', () => {
+    // Las muestras de un fragmento, una cada `cada` segundos, con o sin sonido
+    const tramo = (desde: number, hasta: number, sonido: boolean, cada = 0.25): MuestraReciente[] =>
+      Array.from({ length: Math.round((hasta - desde) / cada) }, (_, i) => ({ s: desde + (i + 1) * cada, sonido }));
+    // Habla 60 segundos y apaga el micrófono: al llegar a 30 segundos de silencio se detiene, no antes
+    const habla = tramo(0, 60, true);
+    expect(sinSonidoReciente([...habla, ...tramo(60, 85, false)], 85)).toBe(false);
+    expect(sinSonidoReciente([...habla, ...tramo(60, 90, false)], 90)).toBe(true);
+    // Una voz con pausas de 20 segundos sigue grabando
+    const conPausas = [...tramo(0, 10, true), ...tramo(10, 30, false), ...tramo(30, 40, true), ...tramo(40, 60, false), ...tramo(60, 70, true)];
+    for (const ahora of [30, 40, 59, 60, 70]) expect(sinSonidoReciente(conPausas.filter((m) => m.s <= ahora), ahora)).toBe(false);
+    // Un fragmento añadido sin sonido, o unos golpes sueltos, se detienen igual; con la pestaña en segundo plano (una por segundo) también
+    expect(sinSonidoReciente(tramo(0, 30, false, 1), 30)).toBe(true);
+    const golpes = tramo(0, 30, false).map((m, i) => (i % 40 === 0 ? { ...m, sonido: true } : m));
+    expect(sinSonidoReciente(golpes, 30)).toBe(true);
+    // Antes de los 30 segundos del fragmento, nunca
+    expect(sinSonidoReciente(tramo(0, 29, false), 29)).toBe(false);
+    expect(SEGUNDOS_SIN_VOZ).toBe(30);
+  });
+
+  it('la grabadora mira el seguro de en medio en cada vuelta del reloj, conserva lo dicho y dice por qué paró', () => {
+    const grabadora = readFileSync(join(__dirname, 'grabadora.ts'), 'utf-8');
+    expect(grabadora).toContain('if (sinSonidoReciente(this.recientes, this.segundos - this.previos)) {\n        this.cortadoSinSonido = true;\n        return this.parar();');
+    expect(grabadora).toContain("if (this.cortadoSinSonido) this.avisoAlDetener = t('grabadora.sinSonidoEnMedio', { s: SEGUNDOS_SIN_VOZ });");
+    expect(grabadora).toContain('window.dispatchEvent(new CustomEvent(GRABACION_MUDA, { detail: corte }));');
+    expect(en['grabadora.sinSonidoEnMedio']).toContain('{s} seconds');
+    expect(es['grabadora.sinSonidoEnMedio']).toContain('{s} segundos');
+  });
+
+  it('un fragmento añadido no se detiene a los 8 segundos (el micrófono ya mostró que oye), y si no trae sonido, solo no queda', () => {
     const antes = oir(veces(40, senal(0.1)));
     const callado = oir(veces(40, senal(0)));
     expect(microfonoSinSonido(callado, 60, antes)).toBe(false);

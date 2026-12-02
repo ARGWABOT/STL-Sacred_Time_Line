@@ -806,6 +806,7 @@ export const es = {
   'dq.pestanaIdeas': 'Ideas',
   'dq.pestanaRuta': 'La ruta',
   'grabadora.sinSonido': 'No me llegó sonido del micrófono y descarté lo grabado: mira que no esté silenciado y vuelve a grabar.',
+  'grabadora.sinSonidoEnMedio': 'Detuve la grabación: llevaba {s} segundos sin que me llegara sonido del micrófono. Lo que dijiste antes quedó aquí; mira que el micrófono no esté apagado o silenciado y añade lo que falta.',
   'grabadora.fragmentoMudo': 'Ese fragmento no traía sonido y no quedó; lo que grabaste antes sigue aquí. Mira tu micrófono y vuelve a añadirlo.',
   // «Modelo y consumo»: sus pestañas (el director, permisos, ajustes, lo que gasta, la medición)
   'modelo.nombre': 'Modelo y consumo',
