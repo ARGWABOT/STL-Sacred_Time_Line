@@ -20,7 +20,7 @@ import { mkdir, readdir, readFile, stat, unlink, writeFile } from 'node:fs/promi
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { comandoVoz } from '../../src/director/transcripcion.ts';
-import { comoInstalarKokoro, leerAvisosVoces, leerListaVoces, MAX_TEXTO_VOZ, motivoSinVoces, duracionDeWav, partirPreguntas, ponerAnclasEnWav, revisarPedidoDeVoz, sacarAnclasDeWav, unirWavs, type AnclaDeVoz, type VozNatural } from '../../src/director/voz.ts';
+import { comoInstalarKokoro, leerAvisosVoces, leerListaVoces, leerNoAbre, MAX_TEXTO_VOZ, motivoNoAbre, motivoSinVoces, duracionDeWav, partirPreguntas, ponerAnclasEnWav, revisarPedidoDeVoz, sacarAnclasDeWav, unirWavs, type AnclaDeVoz, type VozNatural } from '../../src/director/voz.ts';
 import { EL_STUDIO, juntas, tb, type DatoBitacora, type TextoBitacora } from '../../src/director/bitacora.ts';
 
 /**
@@ -45,7 +45,9 @@ const ESPERA_LISTA_MS = 90_000;
 const ESPERA_VOZ_MS = 3 * 60_000;
 const MAX_WAV = 64 * 1024 * 1024;
 
-let memoria: { cuando: number; voces: Promise<{ voces: VozNatural[]; motivo?: string }> } | null = null;
+/** Las voces que hay y, sin ninguna, por qué; `noAbre` cuando Kokoro está instalado pero su modelo no abrió, con la causa. */
+export type ListaDeVoces = { voces: VozNatural[]; motivo?: string; noAbre?: { detalle: string } };
+let memoria: { cuando: number; voces: Promise<ListaDeVoces> } | null = null;
 
 /** La orden que las instala, desde la carpeta del Studio: la misma para cualquiera que lo instale. */
 const COMO_INSTALAR = comoInstalarKokoro(process.platform === 'win32');
@@ -58,10 +60,16 @@ export function motivoDeFalla(e: { code?: string | number; message?: string } | 
   return (ultima || e?.message || 'la voz de Kokoro falló').slice(0, 300);
 }
 
-/** La lista de voces a partir de lo que imprimió `voz.py --lista`: vacía, con el motivo (que Kokoro no está instalado y cómo instalarlo). */
-export function listaDeVoces(salida: string): { voces: VozNatural[]; motivo?: string } {
+/**
+ * La lista de voces a partir de lo que imprimió `voz.py --lista`: vacía, con el motivo. Si falta algo, que Kokoro no está
+ * instalado y cómo instalarlo; si está pero su modelo no abrió, eso y su causa, nunca «no están instaladas» (nmx5j1k6mtit).
+ */
+export function listaDeVoces(salida: string): ListaDeVoces {
   const voces = leerListaVoces(salida);
-  return voces.length ? { voces } : { voces, motivo: motivoSinVoces(leerAvisosVoces(salida), COMO_INSTALAR) };
+  if (voces.length) return { voces };
+  const noAbre = leerNoAbre(salida);
+  if (noAbre) return { voces, motivo: motivoNoAbre(noAbre.detalle), noAbre };
+  return { voces, motivo: motivoSinVoces(leerAvisosVoces(salida), COMO_INSTALAR) };
 }
 
 function correr(raiz: string, args: string[], entrada: string | null, espera: number): Promise<{ salida: Buffer; error?: string }> {
@@ -75,12 +83,33 @@ function correr(raiz: string, args: string[], entrada: string | null, espera: nu
   });
 }
 
-/** Las voces de Kokoro instaladas (vacía, con su motivo, si no hay Python, paquete o modelo), recordadas 60 s. `fresco` vuelve a mirar. */
-export function vocesNaturales(raiz: string, fresco = false): Promise<{ voces: VozNatural[]; motivo?: string }> {
+/**
+ * Las voces de Kokoro instaladas (vacía, con su motivo, si no hay Python, paquete o modelo), recordadas 60 s. `fresco` vuelve
+ * a mirar. Un modelo que no abrió queda en la bitácora con su causa: antes se perdía (nmx5j1k6mtit).
+ */
+export function vocesNaturales(raiz: string, fresco = false): Promise<ListaDeVoces> {
   if (!fresco && memoria && Date.now() - memoria.cuando < MEMORIA_MS) return memoria.voces;
-  const voces = correr(raiz, ['--lista'], null, ESPERA_LISTA_MS).then((r) => (r.error ? { voces: [], motivo: r.error } : listaDeVoces(r.salida.toString('utf-8'))));
+  const voces = correr(raiz, ['--lista'], null, ESPERA_LISTA_MS).then((r): ListaDeVoces => {
+    const lista = r.error ? { voces: [], motivo: r.error } : listaDeVoces(r.salida.toString('utf-8'));
+    if ('noAbre' in lista && lista.noAbre) anotarFalla(raiz, { donde: dice('bitacora.dondeListaVoces'), motivo: lista.noAbre.detalle || '?' });
+    return lista;
+  });
   memoria = { cuando: Date.now(), voces };
   return voces;
+}
+
+/**
+ * Reinicia el servicio de las voces (lo que hace «Comprobar de nuevo», nmx5j1k6mtit): cierra el proceso que se queda abierto
+ * (voz.py --servidor), con su modelo cargado, y olvida lo que se miró hace un momento, así la lista y la voz siguiente
+ * empiezan de cero. Lo que esperaba en la fila no se pierde: el proceso nuevo lo hace (abrirTrabajador › cerrar).
+ */
+export function reiniciarVoces(): void {
+  memoria = null;
+  const t = trabajador;
+  if (!t) return;
+  trabajador = null;
+  t.hijo.stdin.end();
+  t.hijo.kill();
 }
 
 type Respuesta = { ok: true; wav: Buffer; anclas?: AnclaDeVoz[] } | { ok: false; error: string };
@@ -350,8 +379,11 @@ export const atenderVoz = (raiz: string) => async (req: IncomingMessage, res: Se
   const ruta = url.pathname.replace(/\/+$/, '') || '/';
   try {
     if (ruta === '/lista' && req.method === 'GET') {
-      const { voces, motivo } = await vocesNaturales(raiz, url.searchParams.has('fresco'));
-      return responder(res, 200, { voces, motivo });
+      // «Comprobar de nuevo» reinicia las voces (nmx5j1k6mtit): cierra su proceso y vuelve a mirar
+      const reinicia = url.searchParams.has('reiniciar');
+      if (reinicia) reiniciarVoces();
+      const { voces, motivo, noAbre } = await vocesNaturales(raiz, reinicia || url.searchParams.has('fresco'));
+      return responder(res, 200, { voces, motivo, ...(noAbre ? { noAbre: true, detalle: noAbre.detalle } : {}) });
     }
     if ((ruta === '/hablar' || ruta === '/preparar' || ruta === '/falla') && req.method === 'POST') {
       // Solo el Studio la pide: una página de otro sitio no hace trabajar a las voces

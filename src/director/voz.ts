@@ -45,7 +45,7 @@ export function idiomaDeIdNatural(id: string | null | undefined): string | null 
 }
 
 /** El JSON que imprime `voz.py --lista`, o null si no lo es (basura delante, como un aviso de Python, no lo rompe). */
-function datosDeLista(salida: string): { voces?: unknown; avisos?: unknown } | null {
+function datosDeLista(salida: string): { voces?: unknown; avisos?: unknown; falla?: unknown; detalle?: unknown } | null {
   try {
     return JSON.parse(salida.slice(salida.indexOf('{')));
   } catch {
@@ -74,6 +74,21 @@ export function leerAvisosVoces(salida: string): string[] {
   const avisos = datosDeLista(salida)?.avisos;
   return Array.isArray(avisos) ? avisos.filter((a): a is string => typeof a === 'string' && !!a.trim()).map((a) => a.trim()) : [];
 }
+
+/**
+ * Kokoro está instalado pero su modelo no abrió (voz.py › listar, `"falla": "no_abre"`), con la causa real de Python; null
+ * si lo que pasa es otra cosa (falta el paquete o los archivos). Así el Studio nunca dice «no están instaladas» de unas
+ * voces que sí lo están (nota del titular nmx5j1k6mtit). Pura.
+ */
+export function leerNoAbre(salida: string): { detalle: string } | null {
+  const datos = datosDeLista(salida);
+  if (datos?.falla !== 'no_abre') return null;
+  return { detalle: typeof datos.detalle === 'string' ? datos.detalle.trim().slice(0, 300) : '' };
+}
+
+/** Lo que dice el servidor de un modelo que está pero no abrió: la causa y que «Comprobar de nuevo» reinicia las voces. Pura. */
+export const motivoNoAbre = (detalle: string) =>
+  `Las voces de Kokoro están instaladas, pero su modelo no se pudo abrir${detalle ? ` (${detalle})` : ''}.`;
 
 /** La orden que instala Kokoro, desde la carpeta del Studio: la misma para cualquiera que lo instale, sin WSL (en Windows, en Git Bash). Pura. */
 export const comoInstalarKokoro = (windows: boolean) =>

@@ -1650,27 +1650,37 @@ export async function conReintentos<T>(pedir: () => Promise<T>, esperas: readonl
   return pedir();
 }
 
-/** Pregunta al servidor qué voces de Kokoro hay (cada minuto a lo más; `fresco` vuelve a preguntar). Nunca falla: tras sus reintentos, sin respuesta, no hay, y dice por qué. */
-export function vocesNaturales(fresco = false, esperas: readonly number[] = ESPERAS_AL_REINTENTAR): Promise<VozNatural[]> {
-  if (!preguntando || fresco || Date.now() - preguntadoEn > 60_000) {
+/**
+ * Pregunta al servidor qué voces de Kokoro hay (cada minuto a lo más; `fresco` vuelve a preguntar; `reiniciar`, lo de
+ * «Comprobar de nuevo», además cierra el proceso de la voz y su memoria en el servidor). Nunca falla: tras sus reintentos,
+ * sin respuesta, no hay, y dice por qué.
+ */
+export function vocesNaturales(fresco = false, esperas: readonly number[] = ESPERAS_AL_REINTENTAR, reiniciar = false): Promise<VozNatural[]> {
+  if (!preguntando || fresco || reiniciar || Date.now() - preguntadoEn > 60_000) {
     preguntadoEn = Date.now();
-    const preguntar = () => (typeof fetch === 'function' ? fetch(`/__estudio/voz/lista${fresco ? '?fresco' : ''}`) : Promise.reject(new Error('sin red')))
+    const consulta = reiniciar ? '?fresco&reiniciar' : fresco ? '?fresco' : '';
+    const preguntar = () => (typeof fetch === 'function' ? fetch(`/__estudio/voz/lista${consulta}`) : Promise.reject(new Error('sin red')))
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`el Studio respondió ${r.status}`))));
     preguntando = conReintentos(preguntar, esperas)
       .then((d) => {
         sinRespuestaDelStudio = false;
         motivoNaturales = typeof d?.motivo === 'string' && d.motivo ? d.motivo : undefined;
+        // Instaladas pero sin abrir: su causa, para decirla en el idioma de la interfaz y no «no están instaladas»
+        noAbreNaturales = d?.noAbre === true ? (typeof d.detalle === 'string' ? d.detalle.trim() : '') : undefined;
         // Solo voces de Kokoro: el servidor ya descarta las demás, y aquí tampoco entra otro id
         return (naturales = Array.isArray(d?.voces) ? (d.voces as VozNatural[]).filter((v) => esVozNatural(v?.id)) : []);
       })
       .catch(() => {
         sinRespuestaDelStudio = true;
         motivoNaturales = undefined;
+        noAbreNaturales = undefined;
         return (naturales = []);
       });
   }
   return preguntando;
 }
+/** Kokoro está instalado pero su modelo no abrió: la causa que dio Python ('' sin ella); undefined si no es eso (nmx5j1k6mtit). */
+let noAbreNaturales: string | undefined;
 /** La voz de Kokoro que lee ahora (la elegida para este idioma o la de por defecto), o null si no hay ninguna para él. */
 function naturalActual(id: string | null = vozElegida(), idioma = idiomaDeLectura()): VozNatural | null {
   return vozNaturalDe(idioma, id, naturales ?? null);
@@ -1680,10 +1690,12 @@ function naturalActual(id: string | null = vozElegida(), idioma = idiomaDeLectur
  * al encender la voz o al oprimir ▶ y «Sonidos». Sin motivo del servidor, cae a la orden de instalar de siempre.
  */
 export const sinVozAhora = (conBoton = false, idioma: string = idiomaDeLectura()) =>
-  sinVozPorque(idioma, naturales ?? [], motivoNaturales ?? (sinRespuestaDelStudio ? tx('voz.noPregunto') : tx('voz.noInstaladas', { como: tx('voz.comoInstalar', { git: /Windows/i.test(navigator.userAgent) ? tx('voz.enGitBash') : '' }) })), conBoton, {
+  sinVozPorque(idioma, naturales ?? [], noAbreNaturales !== undefined ? tx('voz.noAbre', { detalle: noAbreNaturales ? ` (${noAbreNaturales})` : '' }) : motivoNaturales ?? (sinRespuestaDelStudio ? tx('voz.noPregunto') : tx('voz.noInstaladas', { como: tx('voz.comoInstalar', { git: /Windows/i.test(navigator.userAgent) ? tx('voz.enGitBash') : '' }) })), conBoton, {
     ...frasesSinVoz(),
     // Sin respuesta no se sabe si Kokoro está: no se le pide esperar una instalación que quizá ya terminó
     ...(sinRespuestaDelStudio ? { comprobar: tx('voz.comprobarSinRespuesta', { boton: tx('voz.comprobarBoton') }) } : {}),
+    // Instaladas pero sin abrir: nada que instalar; «Comprobar de nuevo» las reinicia (nmx5j1k6mtit)
+    ...(noAbreNaturales !== undefined ? { comprobar: tx('voz.comprobarReinicia', { boton: tx('voz.comprobarBoton') }) } : {}),
   });
 
 /** Por qué no se pudo leer con la voz, dicho para la persona, a partir de lo que respondió el servidor. */
@@ -2089,7 +2101,8 @@ function preparando(b: Bloque | null) {
  * a mirar sin recargar (`fresco`: no se fía de lo que se miró hace un momento).
  */
 async function comprobarVoz(fresco = false): Promise<void> {
-  await vocesNaturales(fresco || sinRespuestaDelStudio);
+  // «Comprobar de nuevo» (fresco) además reinicia las voces en el servidor: un modelo que no abrió vuelve a abrirse (nmx5j1k6mtit)
+  await vocesNaturales(fresco || sinRespuestaDelStudio, ESPERAS_AL_REINTENTAR, fresco);
   const natural = naturalActual();
   if (natural) {
     ponerVoz(true);

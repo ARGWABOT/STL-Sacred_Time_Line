@@ -1121,7 +1121,7 @@ describe('leer en voz alta, como opción de la niebla (notas de voz del titular 
     expect(guia.match(/export function oirVoz\([\s\S]*?\n\}/)?.[0]).toContain('else avisar(sinVozAhora(false, idioma));');
     // Encender la voz sin Kokoro: queda apagada y el aviso trae su botón, que vuelve a mirar sin fiarse de la memoria
     const comprobar = guia.match(/async function comprobarVoz\(fresco = false\): Promise<void> \{[\s\S]*?\n\}/)?.[0] ?? '';
-    expect(comprobar).toContain('await vocesNaturales(fresco || sinRespuestaDelStudio);');
+    expect(comprobar).toContain('await vocesNaturales(fresco || sinRespuestaDelStudio, ESPERAS_AL_REINTENTAR, fresco);');
     expect(comprobar).toContain("avisar(sinVozAhora(true), false, { etiqueta: tx('voz.comprobarBoton'), hacer: () => void comprobarVoz(true) });");
     expect(comprobar.indexOf('ponerVoz(false);')).toBeLessThan(comprobar.indexOf('avisar(sinVozAhora(true)'));
     // Y el botón del altavoz lo dice al pasar el ratón cuando ya sabe que no hay
@@ -1212,6 +1212,37 @@ describe('leer en voz alta, como opción de la niebla (notas de voz del titular 
       });
       await vocesNaturales(true);
       expect(await vocesNaturalesDeLectura()).toEqual([{ id: 'kokoro:em_santa', nombre: 'Santa (Kokoro)', idioma: 'es' }]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('instaladas pero sin abrir no es «no están instaladas»: dice su causa, y «Comprobar de nuevo» reinicia las voces y las trae de vuelta (nmx5j1k6mtit)', async () => {
+    vi.stubGlobal('document', { documentElement: { lang: 'es' } });
+    vi.stubGlobal('window', { dispatchEvent: () => true });
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' });
+    const pedidas: string[] = [];
+    let cuerpo: unknown = { voces: [], motivo: 'Las voces de Kokoro están instaladas, pero su modelo no se pudo abrir (RuntimeException: bad allocation).', noAbre: true, detalle: 'RuntimeException: bad allocation' };
+    vi.stubGlobal('fetch', async (url: string) => {
+      pedidas.push(url);
+      return { ok: true, json: async () => cuerpo };
+    });
+    try {
+      await vocesNaturales(true);
+      expect(sinVozAhora(true)).toContain('Las voces de Kokoro están instaladas, pero su modelo no se pudo abrir (RuntimeException: bad allocation).');
+      expect(sinVozAhora(true)).not.toContain('no están instaladas');
+      expect(sinVozAhora(true)).not.toContain('instalar_voces.sh');
+      expect(sinVozAhora(true)).toContain('Oprime «Comprobar de nuevo»: el Studio reinicia las voces y vuelve a abrir el modelo.');
+      // «Comprobar de nuevo» pide reiniciar; y, ya sin la causa, las voces vuelven
+      cuerpo = { voces: [{ id: 'kokoro:em_santa', nombre: 'Santa (Kokoro)', idioma: 'es' }] };
+      expect(await vocesNaturales(true, [0, 0], true)).toHaveLength(1);
+      expect(pedidas.at(-1)).toBe('/__estudio/voz/lista?fresco&reiniciar');
+      expect(pedidas.at(-2)).toBe('/__estudio/voz/lista?fresco');
+      // El botón del aviso es el que reinicia
+      const guia = leer('guiaLectura.ts');
+      const comprobar = guia.match(/async function comprobarVoz\(fresco = false\): Promise<void> \{[\s\S]*?\n\}/)?.[0] ?? '';
+      expect(comprobar).toContain('await vocesNaturales(fresco || sinRespuestaDelStudio, ESPERAS_AL_REINTENTAR, fresco);');
+      expect(en['voz.noAbre']).toBe('Kokoro voices are installed, but their model could not be opened{detalle}.');
     } finally {
       vi.unstubAllGlobals();
     }

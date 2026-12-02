@@ -45,6 +45,31 @@ describe('las voces de Kokoro en el servidor', () => {
     expect(listaDeVoces('Traceback (most recent call last)').motivo).toContain('no están instaladas');
   });
 
+  it('un modelo instalado que no abre dice su causa real, nunca «no están instaladas» (nmx5j1k6mtit)', () => {
+    const salida = JSON.stringify({ voces: [], avisos: ['Kokoro: no se pudo abrir el modelo.'], falla: 'no_abre', detalle: 'RuntimeException: bad allocation' });
+    const lista = listaDeVoces(salida);
+    expect(lista.voces).toEqual([]);
+    expect(lista.noAbre).toEqual({ detalle: 'RuntimeException: bad allocation' });
+    expect(lista.motivo).toBe('Las voces de Kokoro están instaladas, pero su modelo no se pudo abrir (RuntimeException: bad allocation).');
+    expect(lista.motivo).not.toContain('instalar_voces.sh');
+    // Lo que de verdad falta sigue diciendo cómo instalarlo
+    const falta = listaDeVoces(JSON.stringify({ voces: [], avisos: ['Kokoro: el paquete kokoro-onnx no está instalado.'], falla: 'falta' }));
+    expect(falta.noAbre).toBeUndefined();
+    expect(falta.motivo).toContain('no están instaladas');
+  });
+
+  it('«Comprobar de nuevo» reinicia el servicio de las voces: cierra su proceso y olvida la memoria de 60 s (nmx5j1k6mtit)', () => {
+    const ts = leer('estudio/servidor/voz.ts');
+    const reiniciar = ts.match(/export function reiniciarVoces\(\): void \{[\s\S]*?\n\}/)?.[0] ?? '';
+    expect(reiniciar).toContain('memoria = null;');
+    expect(reiniciar).toContain('t.hijo.kill();');
+    expect(ts).toContain("const reinicia = url.searchParams.has('reiniciar');");
+    expect(ts).toContain('if (reinicia) reiniciarVoces();');
+    expect(ts).toContain("vocesNaturales(raiz, reinicia || url.searchParams.has('fresco'))");
+    // Y el modelo que no abrió queda en la bitácora con su causa
+    expect(ts).toContain("anotarFalla(raiz, { donde: dice('bitacora.dondeListaVoces'), motivo: lista.noAbre.detalle || '?' })");
+  });
+
   it('registra las dos rutas en el servidor y la lista pasa por la memoria de 60 segundos', () => {
     const director = leer('estudio/servidor/api.ts');
     expect(director).toContain("server.middlewares.use('/__estudio/voz', atenderVoz(raiz));");
@@ -445,6 +470,11 @@ describe('voz.py', () => {
     expect(py).not.toMatch(/piper/i);
     expect(py).not.toContain('.onnx.json');
     expect(py).toContain('raise SystemExit("Falta --voz kokoro:<voz>.")');
+    // Un modelo que no abre ya no se traga: dice «no_abre» con su causa, aparte de lo que falta (nmx5j1k6mtit)
+    const listar = py.match(/def listar\(args\):[\s\S]*?\n {4}return 0/)?.[0] ?? '';
+    expect(listar).toContain('salida = {"falla": "no_abre", "detalle": causa_de(e)}');
+    expect(listar).toContain('salida = {"falla": "falta"}');
+    expect(listar).toContain('traceback.print_exc(file=sys.stderr)');
   });
 
   it('en el modo de servicio carga el modelo una sola vez y no mezcla lo que imprime el motor con el audio', () => {

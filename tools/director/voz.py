@@ -58,23 +58,38 @@ def kokoro_disponible(carpeta):
     return (modelo, voces), None
 
 
+def causa_de(e):
+    """La causa de una excepción en una línea, para la persona y la bitácora: su tipo y su mensaje, con tope."""
+    mensaje = " ".join(str(e).split())
+    return f"{type(e).__name__}: {mensaje}"[:300] if mensaje else type(e).__name__
+
+
 def listar(args):
+    """Las voces, y si no hay, por qué. Lo que falta (el paquete, los archivos) es «falta»; un modelo que está pero no abre
+    es «no_abre», con su causa real en «detalle» (nota del titular nmx5j1k6mtit, 2 de diciembre de 2026: la excepción se
+    tragaba y el Studio decía «no están instaladas» con las voces instaladas)."""
     carpeta = carpeta_de_voces(args)
-    voces, avisos = [], []
+    voces, avisos, salida = [], [], {}
     archivos, motivo = kokoro_disponible(carpeta)
     if archivos:
         try:
             from kokoro_onnx import Kokoro
 
             hay = set(Kokoro(*archivos).get_voices())
-        except Exception:
+        except Exception as e:  # noqa: BLE001 — se dice la causa, no se cae
+            import traceback
+
+            traceback.print_exc(file=sys.stderr)
             hay, motivo = set(), "Kokoro: no se pudo abrir el modelo."
+            salida = {"falla": "no_abre", "detalle": causa_de(e)}
         for vid, (legible, idioma, _lang) in KOKORO_OFRECIDAS.items():
             if vid in hay:
                 voces.append({"id": f"kokoro:{vid}", "nombre": f"{legible} (Kokoro)", "idioma": idioma})
+    elif motivo:
+        salida = {"falla": "falta"}
     if motivo:
         avisos.append(motivo)
-    print(json.dumps({"voces": voces, "avisos": avisos}, ensure_ascii=False))
+    print(json.dumps({"voces": voces, "avisos": avisos, **salida}, ensure_ascii=False))
     return 0
 
 
