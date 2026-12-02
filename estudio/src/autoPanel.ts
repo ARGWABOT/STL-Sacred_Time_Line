@@ -1,7 +1,7 @@
 // Lo que se ve de «Auto-run» en la pestaña de QA (pedido pd_auto_qa, trozo 4; qaPagina.ts lo pinta y autoRun.ts lo corre), en el
 // idioma de la interfaz y puro. Es el «hazlo tú» de la prueba (pd_auto_hazlo_tu, nmx53fupltit): corre oculto, la página se queda
-// y el director flotante dice solo en qué acción va; al final, el veredicto: pasó, con la cuenta 3, 2, 1 que vuelve sola a la
-// misión, o dónde y por qué se detuvo, con el botón. Quien corre el guion da un código y sus datos (autoQa.ts › FallaQa), y aquí se
+// y el director flotante dice solo en qué acción va; al final, el veredicto: pasó, con «Volver a mi misión» resaltado y con el
+// foco (un clic: el navegador no deja cambiar de pestaña sin él, nmx5im6e2tit), o dónde y por qué se detuvo, con el botón. Quien corre el guion da un código y sus datos (autoQa.ts › FallaQa), y aquí se
 // vuelve una frase; lo que es para el director (`detalle`, `problema`) no se muestra. La persona no revisa nada ahí: las
 // capturas quedan guardadas y las compara el director en la revisión siguiente (pd_auto_audita, nmx3p7n8btit).
 import type { AccionQa, FallaQa } from '../../src/director/autoQa';
@@ -38,21 +38,18 @@ export function lineaDeAuto(v: Pick<VistaDeAuto, 'accion' | 'total'>, acciones: 
   return `${t('qa.auto.corre', { n: v.accion, total: v.total })}${que}`;
 }
 
-/** Desde cuánto cuenta antes de volver sola a la misión, tras una prueba que pasó. */
-const CUENTA_DESDE = 3;
-
-/** La línea de la cuenta, cuando va en `n`: «3», luego «3, 2», luego «3, 2, 1». */
-export function textoDeCuenta(n: number): string {
-  const cuenta = Array.from({ length: CUENTA_DESDE - Math.max(1, Math.min(CUENTA_DESDE, n)) + 1 }, (_, i) => CUENTA_DESDE - i).join(', ');
-  return t('qa.auto.cuenta', { cuenta });
-}
-
-/** Si la corrida pasó y quedó guardada: entonces vuelve sola a la misión, con su cuenta; si se detuvo, no. */
+/**
+ * Si la corrida pasó y quedó guardada: entonces su botón «Volver a mi misión» queda resaltado y con el foco, listo para un clic o
+ * un Enter. Ya no cuenta 3, 2, 1 ni vuelve sola (notas nmx5im6e2tit y nmx5imgr4tit, 2 de diciembre de 2026: la cuenta terminaba y
+ * la pestaña no cambiaba): ningún navegador deja que una pestaña pase al frente a otra sin un clic de la persona (Chrome, Edge y
+ * Firefox ignoran window.focus() y window.open() sin ese gesto), así que el panel no promete lo que no puede hacer.
+ */
 export const paso = (v: VistaDeAuto | null): boolean => !!v && !v.corriendo && !!v.resultado?.ok && !!v.resultado.id;
 
 /**
  * El veredicto, cuando la corrida terminó o se detuvo (pd_auto_hazlo_tu): pasó, es decir, cada acción y cada «esperar» encontró lo
- * que debía, con la cuenta para volver sola; o dónde y por qué se detuvo, con el botón a la misión. Y lo que queda para el director.
+ * que debía, con el botón a la misión resaltado y lo que hace falta para volver (un clic); o dónde y por qué se detuvo, con el
+ * botón. Y lo que queda para el director.
  */
 export function panelAuto(v: VistaDeAuto, acciones: AccionQa[]): string {
   if (v.corriendo || !v.resultado) return '';
@@ -64,7 +61,7 @@ export function panelAuto(v: VistaDeAuto, acciones: AccionQa[]): string {
     const veredicto = `<p class="qa-auto-bien">${esc(t('qa.auto.paso'))}</p>`;
     // Sin guardar, el director no la verá ni el paso dirá su veredicto: no vuelve sola
     if (!id) return `${veredicto}${fraseAuto(t('qa.auto.sinGuardar'))}${volver}`;
-    return `${veredicto}<p>${esc(t('qa.auto.compara'))}</p><p class="qa-auto-cuenta" data-qa-auto-cuenta>${esc(textoDeCuenta(CUENTA_DESDE))}</p>${volver}`;
+    return `${veredicto}<p>${esc(t('qa.auto.compara'))}</p><p class="qa-auto-vuelve">${esc(t('qa.auto.vuelve'))}</p><button type="button" class="primario" data-qa-auto-volver>${esc(t('qa.volver'))}</button>`;
   }
   const fin = falla?.accion ? t('qa.auto.detuvo', { n: falla.accion, total: v.total, que: cual(falla.accion), porque }) : t('qa.auto.noEmpezo', { porque });
   const sigue = id ? `<p>${esc(t('qa.auto.alDirector'))}</p>` : fraseAuto(t('qa.auto.sinGuardar'));
@@ -123,34 +120,22 @@ const CADA_MS = 30;
 const CADA_SIN_RESPUESTA_MS = 2000;
 const SIN_RESPUESTA = 15;
 
-/** Lo que dura cada número de la cuenta. */
-const CUENTA_MS = 1000;
-
 /**
- * La corrida del paso, vista desde la pestaña: empezarla, preguntar cómo va y mostrarla. Lo del navegador se lo dan. Si pasó, cuenta
- * 3, 2, 1 (`cuenta`) y oprime «Volver a mi misión» sola (`volver`); si se detuvo, no cuenta y el botón se queda (pd_auto_hazlo_tu).
+ * La corrida del paso, vista desde la pestaña: empezarla, preguntar cómo va y mostrarla. Lo del navegador se lo dan. Si pasó y quedó
+ * guardada, `listo` (la pestaña pone el foco en «Volver a mi misión»); nunca vuelve sola: cambiar de pestaña pide un clic (nmx5im6e2tit).
  */
 export function corridaAuto(o: {
   /** `desde`: lo último que se vio (VistaDeAuto.n); sin él, lo de ahora. */
   comoVa: (desde?: number) => Promise<Respuesta>; empezar: () => Promise<Respuesta>;
   pintar: (v: VistaDeAuto) => void; decir: (frase: string, falla?: boolean) => void;
   mostrar: () => void; pausa: (ms: number) => Promise<unknown>;
-  cuenta?: (n: number) => void; volver?: () => void;
+  listo?: () => void;
 }) {
   let vista: VistaDeAuto | null = null;
   let mirando = false;
   let pidiendo = false;
-  let turnoDeCuenta = 0;
-  /** Tras una corrida que pasó: 3, 2, 1 y de vuelta a la misión, salvo que algo la pare en medio. */
-  const contar = async () => {
-    if (!paso(vista)) return;
-    const mio = ++turnoDeCuenta;
-    for (let n = CUENTA_DESDE; n >= 1; n--) {
-      o.cuenta?.(n);
-      await o.pausa(CUENTA_MS);
-      if (mio !== turnoDeCuenta) return;
-    }
-    o.volver?.();
+  const terminar = () => {
+    if (paso(vista)) o.listo?.();
   };
   const mirar = async () => {
     if (mirando) return;
@@ -176,7 +161,6 @@ export function corridaAuto(o: {
     /** El botón: corre siempre, de una vez; si ya hay una corriendo y se cerró su panel, la vuelve a mostrar. */
     async oprimir() {
       if (pidiendo) return;
-      turnoDeCuenta++;
       o.mostrar();
       if (vista?.corriendo) return o.pintar(vista);
       pidiendo = true;
@@ -187,11 +171,7 @@ export function corridaAuto(o: {
       if (!vista) return o.decir('error' in r ? r.error : t('qa.auto.yaNo'));
       o.pintar(vista);
       await mirar();
-      await contar();
-    },
-    /** La persona cerró el panel: la cuenta se detiene y se queda donde está. */
-    pararCuenta() {
-      turnoDeCuenta++;
+      terminar();
     },
     /** Al recargar la pestaña, una corrida en curso sigue a la vista; una que ya terminó no se vuelve a mostrar. */
     async alCargar() {
@@ -201,7 +181,7 @@ export function corridaAuto(o: {
       o.mostrar();
       o.pintar(vista);
       await mirar();
-      await contar();
+      terminar();
     },
   };
 }

@@ -9,7 +9,7 @@ import { ponerIdioma, t as tx } from './textos';
 import { esIdioma } from '../../src/director/idioma';
 import type { AccionQa } from '../../src/director/autoQa';
 import type { VistaDeAuto } from '../servidor/autoRun';
-import { corridaAuto, esperaDeLaPagina, fraseAuto, lineaDeAuto, panelAuto, textoDeCuenta } from './autoPanel';
+import { corridaAuto, esperaDeLaPagina, fraseAuto, lineaDeAuto, panelAuto } from './autoPanel';
 import { MARCA_CARGADA, RUTA_ATAJO_VIVO, RUTA_AUTO, RUTA_NOTA_QA, TIPO_FOTONOTA } from './qa';
 
 const datos = JSON.parse(document.getElementById('qa-datos')?.textContent ?? '{}') as { proyecto: string; mision: string; paso: number; pasoTexto: string; auto?: AccionQa[]; local?: boolean };
@@ -67,7 +67,8 @@ if (datos.auto && panel) {
     if (pintado !== html) contenido.innerHTML = pintado = html;
   };
   // Corre oculto (pd_auto_hazlo_tu): la página se queda donde está y el director flotante dice en qué acción va. Al terminar, el
-  // panel da el veredicto; si pasó, cuenta 3, 2, 1 y oprime «Volver a mi misión» solo; si se detuvo, el botón se queda
+  // panel da el veredicto con «Volver a mi misión»; si pasó, ese botón toma el foco (un clic o Enter). No vuelve solo: un clic
+  // que no hizo la persona no puede traer al frente la pestaña del Studio (notas nmx5im6e2tit y nmx5imgr4tit)
   const progreso = (frase: string) => {
     if (estado.textContent !== frase) estado.textContent = frase;
   };
@@ -96,24 +97,17 @@ if (datos.auto && panel) {
     },
     mostrar: () => {},
     pausa,
-    cuenta: (n) => {
-      const linea = contenido.querySelector<HTMLElement>('[data-qa-auto-cuenta]');
-      if (linea) linea.textContent = textoDeCuenta(n);
-    },
-    volver: volverALaMision,
+    listo: () => contenido.querySelector<HTMLButtonElement>('[data-qa-auto-volver]')?.focus(),
   });
   const boton = director.querySelector<HTMLButtonElement>('[data-qa-auto]')!;
   boton.addEventListener('click', () => void corrida.oprimir());
   panel.querySelector('[data-qa-auto-cerrar]')?.addEventListener('click', () => {
-    corrida.pararCuenta();
     panel.hidden = true;
   });
+  // Es el clic de la persona: con él, el navegador sí deja traer al frente la pestaña del Studio
   contenido.addEventListener('click', (e) => {
     const x = e.target as HTMLElement;
-    if (x.closest('[data-qa-auto-volver]')) {
-      corrida.pararCuenta();
-      volverALaMision();
-    }
+    if (x.closest('[data-qa-auto-volver]')) volverALaMision();
   });
   // El botón espera a la página del marco, que se marca al cargar desde que se lee (qa.ts › MARCA_CARGADA), y a la aplicación
   // local; si el Studio no dice si vive (por un candado), el botón se activa y al oprimirlo lo dice en palabras

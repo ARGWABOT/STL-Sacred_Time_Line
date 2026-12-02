@@ -3571,7 +3571,7 @@ export const es = {
   'qa.auto.abriendo': 'Abriendo la aplicación…',
   'qa.auto.corre': 'Acción {n} de {total}',
   'qa.auto.paso': 'La prueba pasó: cada acción y cada espera encontró lo que debía.',
-  'qa.auto.cuenta': 'Vuelves a tu misión en {cuenta}',
+  'qa.auto.vuelve': 'Oprime «Volver a mi misión» (o Enter) para regresar al Studio: el navegador solo cambia de pestaña con tu clic.',
   'qa.auto.veredicto.paso': 'El último «Auto-run» de este paso pasó: cada acción y cada espera encontró lo que debía. Marca el paso confiando en él, o haz la prueba tú.',
   'qa.auto.veredicto.detuvo': 'El último «Auto-run» de este paso se detuvo en la acción {n} de {total} ({que}). {porque}',
   'qa.auto.veredicto.noEmpezo': 'El último «Auto-run» de este paso no empezó. {porque}',

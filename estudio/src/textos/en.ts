@@ -3565,7 +3565,7 @@ export const en: Record<keyof typeof es, Texto> = {
   'qa.auto.abriendo': 'Opening the app…',
   'qa.auto.corre': 'Action {n} of {total}',
   'qa.auto.paso': 'The check passed: every action and every wait found what it should.',
-  'qa.auto.cuenta': 'Back to your mission in {cuenta}',
+  'qa.auto.vuelve': 'Press «Back to my mission» (or Enter) to go back to the Studio: the browser only switches tabs with your click.',
   'qa.auto.veredicto.paso': 'The last «Auto-run» of this step passed: every action and every wait found what it should. Mark the step trusting it, or do the check yourself.',
   'qa.auto.veredicto.detuvo': 'The last «Auto-run» of this step stopped at action {n} of {total} ({que}). {porque}',
   'qa.auto.veredicto.noEmpezo': 'The last «Auto-run» of this step did not start. {porque}',
