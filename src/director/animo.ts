@@ -47,6 +47,34 @@ export type EstadoParaHoy = 'libre' | 'pedida' | 'en_curso' | 'ocupado';
 export interface PasoSinMision {
   que: 'proyecto' | 'propuestas' | 'pedir' | 'esperar';
   texto: string;
+  /**
+   * Con propuestas por responder, la misión de responderlas (nota de voz del titular nmx5gjr6atit, 2 de diciembre de 2026:
+   * «las acciones que se esperan por parte del usuario siempre deben estar representadas como misiones»): un paso por
+   * propuesta, las que respondió desde la última revisión ya hechas y las que esperan, en el orden en que se abren.
+   */
+  propuestas?: PasoDePropuesta[];
+}
+
+/** Un paso de la misión de responder las propuestas: cuál y si ya la respondió. */
+export interface PasoDePropuesta {
+  id: string;
+  titulo: string;
+  hecho: boolean;
+}
+
+/**
+ * Los pasos de la misión de responder las propuestas (nmx5gjr6atit): primero las que respondió desde la última revisión
+ * (hechas, por cuándo las respondió) y después las que esperan su respuesta, en el orden de propuestasPorResponder, el mismo
+ * con que «Hoy» abre la primera. Responder una (aceptarla o descartarla en su punto de la línea) marca su paso sola. Pura.
+ */
+export function pasosDePropuestas(ctx: Pick<Contexto, 'plan' | 'estado'>): PasoDePropuesta[] {
+  const { plan, estado } = ctx;
+  const pendientes = propuestasPorResponder(plan, estado);
+  const desde = plan.revisado ?? '';
+  const respondidas = plan.propuestas
+    .filter((p) => !pendientes.includes(p) && (estado.propuestas[p.id]?.fecha ?? '') > desde)
+    .sort((a, b) => estado.propuestas[a.id].fecha.localeCompare(estado.propuestas[b.id].fecha));
+  return [...respondidas.map((p) => ({ id: p.id, titulo: p.titulo, hecho: true })), ...pendientes.map((p) => ({ id: p.id, titulo: p.titulo, hecho: false }))];
 }
 
 /**
@@ -63,7 +91,7 @@ export function pasoSinMision(ctx: Contexto, persona: Persona, etapa: EtapaArran
   if (revision === 'en_curso') return { que: 'esperar', texto: t('sinMision.revisando') };
   if (revision === 'pedida') return { que: 'esperar', texto: t('sinMision.pedida') };
   if (sig.tipo === 'proyecto') return { que: 'proyecto', texto: t('sinMision.proyecto', { que: sig.texto }) };
-  if (sig.tipo === 'propuestas') return { que: 'propuestas', texto: t('sinMision.propuestas') };
+  if (sig.tipo === 'propuestas') return { que: 'propuestas', texto: t('sinMision.propuestas'), propuestas: pasosDePropuestas(ctx) };
   if (revision === 'ocupado') return { que: 'esperar', texto: t('sinMision.ocupado') };
   const porQue = entregadas ? t('sinMision.entregadas', { n: entregadas }) : t('sinMision.sinAbiertas');
   return { que: 'pedir', texto: t('sinMision.pedir', { porQue }) };

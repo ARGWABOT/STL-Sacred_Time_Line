@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import planPlantilla from '../../plantilla/plan.json';
 import { estadoVacio, TITULAR, type Mision, type Plan } from '../../src/director/director';
-import type { PasoSinMision } from '../../src/director/animo';
+import { pasosDePropuestas, type PasoSinMision } from '../../src/director/animo';
+import { t } from './textos';
 import { vistaHoy, type DatosHoy } from './todayView';
 
 const mision = (id: string, para = TITULAR): Mision => ({ id, para, fase: 'arranque', frente: 'direccion', titulo: `Misión ${id}`, porQue: 'x', pasos: ['Uno'], entrega: 'y', xp: 10 });
@@ -85,6 +86,57 @@ describe('«Hoy», en su propio módulo (pr_partir_modulos)', () => {
     expect(vistaHoy(datos({ pasoSinMision: () => ({ que: 'proyecto', texto: 'x' }) }))).toContain('<ir proyecto/>');
     expect(vistaHoy(datos({ pasoSinMision: () => ({ que: 'propuestas', texto: 'x' }) }))).toContain('<ir propuestas/>');
     expect(vistaHoy(datos())).not.toContain('paso-siguiente');
+  });
+
+  it('sin misión y con propuestas por responder, eso es tu misión: una tarjeta con un paso por propuesta que abre la de ahora (nmx5gjr6atit)', () => {
+    const pasos = [
+      { id: 'pr_a', titulo: 'Primera', hecho: true },
+      { id: 'pr_b', titulo: 'Segunda', hecho: false },
+      { id: 'pr_c', titulo: 'Tercera', hecho: false },
+    ];
+    const destinos: unknown[] = [];
+    const html = vistaHoy(datos({
+      pasoSinMision: () => ({ que: 'propuestas', texto: 'x', propuestas: pasos }),
+      botonIr: (destino) => (destinos.push(destino), `<ir ${destino.vista} ${destino.ancla}/>`),
+    }));
+    // Una tarjeta de misión, la de ahora, no la línea suelta de antes
+    expect(html).toContain('class="mision-c pendiente mia sigue mision-propuestas"');
+    expect(html).not.toContain('paso-siguiente vacio-m');
+    expect(html).toContain('Responde las 3 propuestas del director');
+    // El paso de ahora es la segunda (la primera ya se respondió), y su botón lleva a su punto de la línea
+    expect(html).toContain('<ir propuestas propuesta-pr_b/>');
+    expect(destinos).toEqual([expect.objectContaining({ vista: 'propuestas', ancla: 'propuesta-pr_b' })]);
+    expect(html).toContain('Lee la propuesta «Segunda»');
+    expect(html).toContain('«Volver a mi misión»');
+    // La respondida, hecha y plegada en «Completado», sin botón
+    expect(html).toMatch(/<details class="pasos-completados"><summary>Completado <span class="cifra">1<\/span><\/summary><ol class="pasos"><li value="1" class="hecho con-marca" data-propuesta-paso="pr_a"><span>Respondiste la propuesta «Primera»\.<\/span><\/li>/);
+    expect(html).not.toContain('«Tercera»');
+    // Con todas respondidas no hay tarjeta: lo que sigue es lo de siempre (pedir la revisión)
+    const listas = vistaHoy(datos({ pasoSinMision: () => ({ que: 'propuestas', texto: 'x', propuestas: pasos.map((p) => ({ ...p, hecho: true })) }) }));
+    expect(listas).not.toContain('mision-propuestas');
+  });
+
+  it('los pasos de la misión de las propuestas: las respondidas desde la última revisión, hechas, y después las que esperan (nmx5gjr6atit)', () => {
+    const prop = (id: string) => ({ id, area: 'x', titulo: `T ${id}`, problema: 'p', propuesta: 'q', conecta: 'c', fase: plan.fases[0]?.id ?? 'meta' });
+    const conFase = { ...plan, revisado: '2026-12-01T00:00:00.000Z', propuestas: [prop('pr_vieja'), prop('pr_nueva'), prop('pr_espera')] } as Plan;
+    const estado = {
+      ...estadoVacio(),
+      propuestas: {
+        pr_vieja: { fecha: '2026-11-30T00:00:00.000Z', quien: 'leonc', estado: 'aceptada' as const },
+        pr_nueva: { fecha: '2026-12-01T10:00:00.000Z', quien: 'leonc', estado: 'descartada' as const },
+      },
+    };
+    expect(pasosDePropuestas({ plan: conFase, estado })).toEqual([
+      { id: 'pr_nueva', titulo: 'T pr_nueva', hecho: true },
+      { id: 'pr_espera', titulo: 'T pr_espera', hecho: false },
+    ]);
+    // Al responder la que espera, su paso queda hecho solo
+    const despues = { ...estado, propuestas: { ...estado.propuestas, pr_espera: { fecha: '2026-12-01T11:00:00.000Z', quien: 'leonc', estado: 'aceptada' as const } } };
+    expect(pasosDePropuestas({ plan: conFase, estado: despues }).every((x) => x.hecho)).toBe(true);
+  });
+
+  it('el punto de una propuesta en la línea se lee como una misión (nmx5gjr6atit)', () => {
+    expect(t('hoyRuta.tipoPropuesta')).toBe('Tu misión: responder esta propuesta');
   });
 
   it('lo entregado ya no se lista bajo tu misión: es un punto marcado de la línea (nmwnz3zvotit)', () => {

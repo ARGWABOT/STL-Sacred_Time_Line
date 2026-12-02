@@ -25,7 +25,7 @@ describe('la línea a la meta en «Hoy»', () => {
     expect(html.match(/class="punto-globo/g)).toHaveLength(puntos.length + 1);
     expect(html).toContain('<small>Your mission now</small><b>Título de t_a</b>');
     expect(html).toContain('<small>The director builds it</small><b>Título de pd_b</b><span>Lo que se pidió, entero</span>');
-    expect(html).toContain('<small>A proposal waiting for your answer</small>');
+    expect(html).toContain('<small>Your mission: answer this proposal</small>');
     for (const p of puntos) expect(html).toContain(`data-punto="${p.id}"`);
     expect(html).toContain('aria-current="step"');
     // Los de los bordes abren su globo hacia dentro

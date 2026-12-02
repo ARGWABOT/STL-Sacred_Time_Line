@@ -4,7 +4,7 @@
 // nada. La tarjeta de cada misión es la de missionCard.ts, que app.ts le pasa con sus datos. Su nombre de archivo va en
 // inglés, como cada archivo que nace al partirlos (decisión del titular del 30 de octubre de 2026).
 import { estadoMision, type Destino, type EstadoDirector, type EtapaArranque, type Mision, type Persona, type Plan } from '../../src/director/director';
-import type { PasoSinMision } from '../../src/director/animo';
+import type { PasoDePropuesta, PasoSinMision } from '../../src/director/animo';
 import { atributosDelCargador, CLAVE_PEDIR_REVISION, contenidoDelBoton, lineaDelCargador, type EstadoCargador } from './cargador';
 import { icono } from './iconos';
 import { t } from './textos';
@@ -48,6 +48,7 @@ function tareasDe(datos: DatosHoy, p: Persona) {
 function pasoSiguienteHtml(datos: DatosHoy, p: Persona, entregadas: number): string {
   const paso = datos.pasoSinMision(p, entregadas);
   if (!paso) return '';
+  if (paso.que === 'propuestas' && paso.propuestas?.some((x) => !x.hecho)) return misionDePropuestas(datos, paso.propuestas);
   const botones =
     paso.que === 'pedir'
       ? `<button type="button" class="primario" data-revision="pedir" data-origen="hoy" title="${esc(t('hoy.pedirTitulo'))}"${atributosDelCargador(datos.cargadorPedir)}>${contenidoDelBoton(t('hoy.pedirLaRevision'), datos.cargadorPedir, icono('revisar'))}</button>${lineaDelCargador(CLAVE_PEDIR_REVISION, datos.cargadorPedir)}`
@@ -56,6 +57,32 @@ function pasoSiguienteHtml(datos: DatosHoy, p: Persona, entregadas: number): str
       : paso.que === 'propuestas' ? datos.botonIr({ vista: 'propuestas', etiqueta: t('hoy.irPropuestas') })
       : '';
   return `<div class="paso-siguiente vacio-m" id="paso-siguiente" role="status"><p>${esc(paso.texto)}</p>${botones ? `<div class="botones">${botones}</div>` : ''}</div>`;
+}
+
+/**
+ * Sin misión abierta y con propuestas por responder, eso es tu misión (nota de voz del titular nmx5gjr6atit, 2 de diciembre
+ * de 2026: «Hoy» decía solo «Ver la primera propuesta», como si se hubieran acabado las misiones). Se ve como cualquier
+ * misión: «Tu misión ahora», su título, un paso por propuesta y lo que entrega. El paso de ahora abre esa propuesta en su
+ * punto de la línea, donde se acepta o se descarta y «Volver a mi misión» regresa aquí; al responderla, su paso queda
+ * hecho solo y se ve el de la siguiente. No tiene ✉ ni «Entregar»: se responde en la propuesta y, con todas respondidas,
+ * lo que sigue es pedir la revisión.
+ */
+function misionDePropuestas(datos: DatosHoy, pasos: PasoDePropuesta[]): string {
+  const i = pasos.findIndex((x) => !x.hecho);
+  const ahora = pasos[i];
+  const hechos = pasos.filter((x) => x.hecho);
+  const rotulo = pasos.length > 1 ? `<small class="rotulo-paso">${esc(t('paso.numero', { n: i + 1 }))}</small>` : '';
+  const boton = datos.botonIr({ vista: 'propuestas', ancla: `propuesta-${ahora.id}`, etiqueta: t('hoy.irPropuestas') });
+  const paso = (x: PasoDePropuesta, n: number, hecho: boolean, extra = '') =>
+    `<li value="${n + 1}" class="${hecho ? 'hecho ' : ''}con-marca" data-propuesta-paso="${esc(x.id)}">${extra}<span>${esc(t(hecho ? 'hoy.propuestaPasoHecho' : 'hoy.propuestaPaso', { titulo: x.titulo }))}</span>${hecho ? '' : boton}</li>`;
+  return `<article class="mision-c pendiente mia sigue mision-propuestas" id="paso-siguiente" data-ancla="mision-propuestas">
+    <div class="franja-mision"><span class="sigue-esta">${t('mision.ahora')}</span></div>
+    <header><b>${esc(t(pasos.length > 1 ? 'hoy.propuestasTitulo' : 'hoy.propuestaTitulo', { n: pasos.length }))}</b></header>
+    ${i > 0 ? `<p class="siguiente-paso">${t('mision.siguientePaso')}</p>` : ''}
+    <ol class="pasos">${paso(ahora, i, false, rotulo)}</ol>
+    ${hechos.length ? `<details class="pasos-completados"><summary>${t('paso.completado')} <span class="cifra">${hechos.length}</span></summary><ol class="pasos">${hechos.map((x) => paso(x, pasos.indexOf(x), true)).join('')}</ol></details>` : ''}
+    <p class="entrega"><b>${t('mision.entrega')}</b> ${esc(t('hoy.propuestasEntrega'))}</p>
+  </article>`;
 }
 
 /**

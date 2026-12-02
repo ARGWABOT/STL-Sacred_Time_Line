@@ -912,7 +912,7 @@ describe('«Questions» y «Proposals» en inglés: nada en español de lo suyo 
     });
     const html = tarjeta();
     const texto = conAtributos(html);
-    for (const x of ['A proposal waiting for your answer', 'The problem', 'The proposal', 'What it connects', 'Accept', 'Discard', 'Back to my mission']) expect(texto, x).toContain(x);
+    for (const x of ['Your mission: answer this proposal', 'The problem', 'The proposal', 'What it connects', 'Accept', 'Discard', 'Back to my mission']) expect(texto, x).toContain(x);
     expect(texto).not.toMatch(ESPANOL_PYP);
     // Las marcas no cambian con el idioma
     const forma = (x: string) => (x.match(/<[^>]*>/g) ?? []).map((m) => m.replace(/\s(?:title|aria-label)="[^"]*"/g, ''));
