@@ -409,7 +409,7 @@ export const SEGUNDOS_SIN_VOZ = 30;
 /** Una muestra reciente del fragmento: en qué segundo llegó y si traía sonido sobre el piso. */
 export type MuestraReciente = { s: number; sonido: boolean };
 /** Desde qué nivel una muestra trae sonido con lo oído hasta ahora (su piso). Pura. */
-export const umbralDeOido = (o: Oido): number => umbralSobre(o.piso);
+const umbralDeOido = (o: Oido): number => umbralSobre(o.piso);
 /**
  * Mientras graba, en cualquier momento: el fragmento lleva al menos SEGUNDOS_SIN_VOZ y en esos últimos segundos no llegó
  * más que un ruido suelto (MUESTRAS_DE_UN_RUIDO). Cuenta por segundos, no por muestras: con la pestaña en segundo plano
