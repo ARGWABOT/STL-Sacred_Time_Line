@@ -359,9 +359,12 @@ describe('el modo enfoque no se abre solo al entrar en un proyecto donde el dire
   it('lo único que pone el enfoque sin un clic de la persona es el director que mira sin pantalla', () => {
     // Los lugares que ponen el enfoque: el botón y su atajo, el paso que lleva a leer en modo enfoque, el botón central de
     // «¿Dónde quedamos?» (que abre la persona) y ?mirar&enfoque. Y, desde pd_niebla_de_entrada (nmwxvvzurtit), la primera
-    // misión de un proyecto recién entregado, una vez y nunca mientras el director trabaja (abrirEntrada). Ninguno más
+    // misión de un proyecto recién entregado, una vez y nunca mientras el director trabaja (abrirEntrada). Y, desde la nota
+    // nmx6rbwn6tit, aceptar o descartar la propuesta que abrió un paso (un clic de la persona), que la devuelve a su misión
+    // (volverDeLaPropuesta). Ninguno más
     const ponen = director.match(/quererEnfoque\(true\)|ponerEnfoque\(true\)|enfoqueQuerido = true/g) ?? [];
-    expect(ponen).toHaveLength(4);
+    expect(ponen).toHaveLength(5);
+    expect(director.match(/function volverDeLaPropuesta\([\s\S]*?\n\}/)?.[0]).toContain('quererEnfoque(true);');
     const entrada = director.match(/function abrirEntrada\(\) \{[\s\S]*?\n\}/)?.[0] ?? '';
     expect(entrada).toContain('trabaja: directorTrabaja(d)');
     expect(entrada).toContain('if (!enfoqueQuerido) quererEnfoque(true);');

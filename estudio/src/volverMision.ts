@@ -29,6 +29,24 @@ export function desdeElPaso(mision: string, dest: DestinoDePaso, seccion: string
 }
 
 /**
+ * La propuesta que abrió el botón de un paso de una misión (también el de la misión de las propuestas, en «Hoy»): la que
+ * quedó abierta debajo de la línea (`abierta`) si el destino era «propuestas»; si no, null. Con ella, responderla devuelve
+ * a la misión (vuelveDeLaPropuesta). Pura.
+ */
+export function propuestaDelPaso(deMision: string | undefined, dest: DestinoDePaso | undefined, abierta: string | null): string | null {
+  return deMision && dest?.vista === 'propuestas' && abierta ? abierta : null;
+}
+
+/**
+ * Al aceptar o descartar una propuesta: si se guardó y es la que abrió el paso de la misión, la persona vuelve sola a su
+ * misión, en el modo enfoque, con el paso siguiente a la vista y el botón central andando otra vez (nota del titular
+ * nmx6rbwn6tit, 2 de diciembre de 2026: la página se quedaba quieta en la propuesta y había que buscar «Modo enfoque» a
+ * mano). Una propuesta abierta por su cuenta desde la línea no mueve a nadie. Pura.
+ */
+export const vuelveDeLaPropuesta = (desdePaso: string | null, respondida: string, guardada: boolean): boolean =>
+  guardada && !!desdePaso && desdePaso === respondida;
+
+/**
  * Si «← Volver a tu misión» flota donde está la persona: en la sección a la que llevó el paso mientras siga en ella; en
  * «Documentos», sobre el documento que nombró el paso o, si el paso llevó a la sección sin nombrar uno, sobre cualquiera
  * que abra ahí (y sin ninguno abierto). En las misiones nunca: ya está en ellas.

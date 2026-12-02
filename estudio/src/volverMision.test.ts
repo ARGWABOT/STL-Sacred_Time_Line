@@ -3,9 +3,40 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { desdeElPaso, flotaVolver, type DestinoDePaso } from './volverMision';
+import { desdeElPaso, flotaVolver, propuestaDelPaso, vuelveDeLaPropuesta, type DestinoDePaso } from './volverMision';
 
 const director = readFileSync(join(__dirname, 'app.ts'), 'utf-8');
+
+describe('responder la propuesta que abrió un paso devuelve sola a la misión, enfocada (nota nmx6rbwn6tit)', () => {
+  it('el paso de una misión o la misión de las propuestas abren su propuesta; aceptarla o descartarla, guardada, vuelve', () => {
+    // El botón del paso lleva a su propuesta, con su ancla o sin ella (la primera que espera): queda la que se abrió
+    expect(propuestaDelPaso('t_x', { vista: 'propuestas', ancla: 'propuesta-pr_a' }, 'pr_a')).toBe('pr_a');
+    expect(propuestaDelPaso('propuestas', { vista: 'propuestas' }, 'pr_b')).toBe('pr_b');
+    // Una propuesta abierta desde la línea (no desde un paso) o un paso que lleva a otro lado no cuentan
+    expect(propuestaDelPaso(undefined, { vista: 'propuestas', ancla: 'propuesta-pr_a' }, 'pr_a')).toBeNull();
+    expect(propuestaDelPaso('t_x', { vista: 'ruta', ancla: 'r-plan' }, 'pr_a')).toBeNull();
+    expect(propuestaDelPaso('t_x', { vista: 'propuestas' }, null)).toBeNull();
+    // Aceptada o descartada y guardada, esa misma: vuelve; sin guardar, otra propuesta o sin paso, no
+    expect(vuelveDeLaPropuesta('pr_a', 'pr_a', true)).toBe(true);
+    expect(vuelveDeLaPropuesta('pr_a', 'pr_a', false)).toBe(false);
+    expect(vuelveDeLaPropuesta('pr_a', 'pr_b', true)).toBe(false);
+    expect(vuelveDeLaPropuesta(null, 'pr_a', true)).toBe(false);
+  });
+
+  it('el Studio lo hace en los dos caminos (aceptar y descartar) y vuelve con el enfoque puesto, que cierra la tarjeta del punto', () => {
+    expect(director).toContain('propuestaDesdePaso = propuestaDelPaso(deMision, dest, puntoElegido) ?? propuestaDesdePaso;');
+    const responder = director.slice(director.indexOf('} else if (ds.responder) {'), director.indexOf('} else if (ds.usarCandidato) {'));
+    expect(responder).toContain('return volverDeLaPropuesta(id, !!guardada);');
+    expect(responder).toContain('volverDeLaPropuesta(id, descartada);');
+    const volver = director.match(/function volverDeLaPropuesta\(respondida: string, guardada: boolean\) \{[\s\S]*?\n\}/)?.[0] ?? '';
+    expect(volver).toContain('if (!vuelveDeLaPropuesta(propuestaDesdePaso, respondida, guardada)) return;');
+    expect(volver).toContain('quererEnfoque(true);');
+    // quererEnfoque(true) con la tarjeta de un punto abierta la cierra y enfoca la misión: el botón central vuelve a andar
+    const querer = director.match(/function quererEnfoque\(si: boolean\) \{[\s\S]*?\n\}/)?.[0] ?? '';
+    expect(querer).toContain('if (si && tarjetaDePuntoAbierta()) {\n    puntoElegido = null;');
+    expect(querer).toContain('ponerEnfoque(si);');
+  });
+});
 
 /** Cada destino de un paso que cambia de lugar, con la sección a la que llega y el documento que se ve ahí. */
 const CAMBIAN: [string, DestinoDePaso, string, string | null][] = [

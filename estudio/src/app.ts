@@ -225,7 +225,7 @@ import { alEntrarEnProyecto, arranqueDeLaCuenta, BLOQUES_DE_LA_MISION, CLAVE_PRE
 import { idiomaDeDocumento, idiomaDeTexto } from '../../src/director/voz';
 import { celebracion, destinoDeMision, PARA_QUE_SIRVE, pasoSinMision, pedirEsLoUnico, seccionesConAlgo } from '../../src/director/animo';
 import { altoDeVentana, anchoDeVentana, aplicarEscala, aPantalla, lugarDeLaSalida, rectaEnPagina } from './escala';
-import { desdeElPaso, flotaVolver, type DesdeMision } from './volverMision';
+import { desdeElPaso, flotaVolver, propuestaDelPaso, vuelveDeLaPropuesta, type DesdeMision } from './volverMision';
 import { abrirLineaGrande } from './lineaGrande';
 import { pintarLineaViva, ramasDeAhora, repintarLineaViva, type MisionEnLinea } from './lineaViva';
 import type { RevisionDeLinea } from '../../src/director/historiaLinea';
@@ -5750,6 +5750,18 @@ function ponerEnfoque(si: boolean) {
   if (vista === 'documentos' && doc) pintar();
   if (enfoque === 'documento') centrarIdea();
 }
+/** La propuesta que abrió el botón de un paso de tu misión (volverMision.ts › propuestaDelPaso), mientras siga abierta. */
+let propuestaDesdePaso: string | null = null;
+/**
+ * Respondida la propuesta que abrió el paso (aceptada o descartada, ya guardada): su tarjeta se cierra y la persona vuelve
+ * sola a su misión en el modo enfoque, con el paso siguiente a la vista y el botón central andando (nota nmx6rbwn6tit).
+ */
+function volverDeLaPropuesta(respondida: string, guardada: boolean) {
+  if (!vuelveDeLaPropuesta(propuestaDesdePaso, respondida, guardada)) return;
+  propuestaDesdePaso = null;
+  if (vista !== 'misiones') return;
+  quererEnfoque(true);
+}
 /** La persona pone o quita el enfoque: queda así al navegar, en cada lugar donde aplica (aplicarEnfoque). */
 function quererEnfoque(si: boolean) {
   enfoqueQuerido = si;
@@ -7033,6 +7045,8 @@ function irA(nueva: Vista) {
   const otra = nueva !== vista;
   // Al salir de «Hoy», la tarjeta del punto elegido se cierra: de vuelta, tu misión se ve (y se enfoca) sin ella (nmws6y66rtit)
   if (otra && vista === 'misiones') puntoElegido = puntoVisto = null;
+  // Y la propuesta que abrió un paso deja de esperar su respuesta para devolverte a la misión
+  if (otra && vista === 'misiones') propuestaDesdePaso = null;
   // «Filtrar» los permisos se vacía al salir de «Modelo y consumo» (nmwk5n39ntit)
   if (otra && vista === 'modelo') filtroPermisos = '';
   vista = nueva;
@@ -7690,6 +7704,8 @@ async function clicEnVista(b: HTMLButtonElement) {
       return pintar();
     }
     await ir(dest);
+    // Una propuesta abierta desde el paso: al responderla, la persona vuelve sola a su misión enfocada (nmx6rbwn6tit)
+    propuestaDesdePaso = propuestaDelPaso(deMision, dest, puntoElegido) ?? propuestaDesdePaso;
     // Una página de afuera se abre en otra pestaña, y el diálogo para escribirle se cierra aquí mismo, también con
     // «Cancelar»: el paso se repinta, ya con sus opciones
     if (abre && dest && seQuedaEnLaVista(dest)) pintar();
@@ -8078,9 +8094,14 @@ async function clicEnVista(b: HTMLButtonElement) {
     // Aceptar va de un clic (lo que haya que decir, con «Comentar al director»); descartar se confirma antes
     // Con su cargador (pd_cargadores, nmwjofnwgtit): el oprimido gira, el otro queda apagado y, si falla, la línea roja
     const clave = claveResponder(id, estado);
-    if (estado !== 'descartada') return void (await correrGuardando(cargadores, clave, tx('cargador.noGuardo'), () => accion({ tipo: 'responder', propuesta: id, estado }, `${NOMBRE_RESPUESTA[estado as RespuestaPropuesta]}: «${p.titulo}».`)));
+    if (estado !== 'descartada') {
+      const guardada = await correrGuardando(cargadores, clave, tx('cargador.noGuardo'), () => accion({ tipo: 'responder', propuesta: id, estado }, `${NOMBRE_RESPUESTA[estado as RespuestaPropuesta]}: «${p.titulo}».`));
+      return volverDeLaPropuesta(id, !!guardada);
+    }
     const r = await pedir({ titulo: tx('propuestas.descartarTitulo', { titulo: p.titulo }), ayuda: tx('propuestas.descartarAyuda'), campos: [{ id: 'nota', etiqueta: tx('propuestas.descartarPorQue'), tipo: 'area' }], boton: tx('propuestas.descartarSi'), audio: true, adjuntos: true });
-    if (r && (await correrGuardando(cargadores, clave, tx('cargador.noGuardo'), () => accion({ tipo: 'responder', propuesta: id, estado, nota: r.nota?.trim() || (r.audio ? EN_AUDIO : undefined) })))) await anexar(r, { tipo: 'propuesta', id }, `${NOMBRE_RESPUESTA[estado as RespuestaPropuesta]}: «${p.titulo}»`);
+    const descartada = !!r && !!(await correrGuardando(cargadores, clave, tx('cargador.noGuardo'), () => accion({ tipo: 'responder', propuesta: id, estado, nota: r.nota?.trim() || (r.audio ? EN_AUDIO : undefined) })));
+    if (r && descartada) await anexar(r, { tipo: 'propuesta', id }, `${NOMBRE_RESPUESTA[estado as RespuestaPropuesta]}: «${p.titulo}»`);
+    volverDeLaPropuesta(id, descartada);
   } else if (ds.usarCandidato) {
     const c = d.plan.objetivos.find((x) => x.id === ds.usarCandidato)!;
     borradorObjetivo = { texto: c.texto, exito: c.exito, horizonte: c.horizonte ?? '', candidato: c.id };
