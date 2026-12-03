@@ -1,7 +1,8 @@
 // Lo que se ve de «Auto-run» en la pestaña de QA (pedido pd_auto_qa, trozo 4; qaPagina.ts lo pinta y autoRun.ts lo corre), en el
 // idioma de la interfaz y puro. Es el «hazlo tú» de la prueba (pd_auto_hazlo_tu, nmx53fupltit): corre oculto, la página se queda
 // y el director flotante dice solo en qué acción va; al final, el veredicto: pasó, con «Volver a mi misión» resaltado y con el
-// foco (un clic: el navegador no deja cambiar de pestaña sin él, nmx5im6e2tit), o dónde y por qué se detuvo, con el botón. Quien corre el guion da un código y sus datos (autoQa.ts › FallaQa), y aquí se
+// foco y, si quedó guardada, la pestaña cuenta 3, 2, 1 y se cierra sola (pr_qa_close_after_pass), o dónde y por qué se detuvo,
+// con el botón y sin cuenta. Quien corre el guion da un código y sus datos (autoQa.ts › FallaQa), y aquí se
 // vuelve una frase; lo que es para el director (`detalle`, `problema`) no se muestra. La persona no revisa nada ahí: las
 // capturas quedan guardadas y las compara el director en la revisión siguiente (pd_auto_audita, nmx3p7n8btit).
 import type { AccionQa, FallaQa } from '../../src/director/autoQa';
@@ -40,9 +41,9 @@ export function lineaDeAuto(v: Pick<VistaDeAuto, 'accion' | 'total'>, acciones: 
 
 /**
  * Si la corrida pasó y quedó guardada: entonces su botón «Volver a mi misión» queda resaltado y con el foco, listo para un clic o
- * un Enter. Ya no cuenta 3, 2, 1 ni vuelve sola (notas nmx5im6e2tit y nmx5imgr4tit, 2 de diciembre de 2026: la cuenta terminaba y
- * la pestaña no cambiaba): ningún navegador deja que una pestaña pase al frente a otra sin un clic de la persona (Chrome, Edge y
- * Firefox ignoran window.focus() y window.open() sin ese gesto), así que el panel no promete lo que no puede hacer.
+ * un Enter, y la pestaña cuenta 3, 2, 1 y se cierra sola (cuentaParaCerrar). Ninguna pestaña puede traer otra al frente sin un
+ * clic de la persona (notas nmx5im6e2tit y nmx5imgr4tit: Chrome, Edge y Firefox ignoran window.focus() y window.open() sin ese
+ * gesto), pero sí cerrarse si la abrió el Studio, y el navegador muestra entonces la que la abrió (pr_qa_close_after_pass).
  */
 export const paso = (v: VistaDeAuto | null): boolean => !!v && !v.corriendo && !!v.resultado?.ok && !!v.resultado.id;
 
@@ -59,9 +60,10 @@ export function panelAuto(v: VistaDeAuto, acciones: AccionQa[]): string {
   const volver = `<button type="button" data-qa-auto-volver>${esc(t('qa.volver'))}</button>`;
   if (!falla && v.resultado.ok) {
     const veredicto = `<p class="qa-auto-bien">${esc(t('qa.auto.paso'))}</p>`;
-    // Sin guardar, el director no la verá ni el paso dirá su veredicto: no vuelve sola
+    // Sin guardar, el director no la verá ni el paso dirá su veredicto: ni cuenta ni se cierra
     if (!id) return `${veredicto}${fraseAuto(t('qa.auto.sinGuardar'))}${volver}`;
-    return `${veredicto}<p>${esc(t('qa.auto.compara'))}</p><p class="qa-auto-vuelve">${esc(t('qa.auto.vuelve'))}</p><button type="button" class="primario" data-qa-auto-volver>${esc(t('qa.volver'))}</button>`;
+    // La cuenta escribe en su línea (data-qa-auto-cuenta); parada o sin poder cerrar, la línea vuelve a decir cómo volver
+    return `${veredicto}<p>${esc(t('qa.auto.compara'))}</p><p class="qa-auto-vuelve" data-qa-auto-cuenta>${esc(t('qa.auto.vuelve'))}</p><button type="button" class="primario" data-qa-auto-volver>${esc(t('qa.volver'))}</button>`;
   }
   const fin = falla?.accion ? t('qa.auto.detuvo', { n: falla.accion, total: v.total, que: cual(falla.accion), porque }) : t('qa.auto.noEmpezo', { porque });
   const sigue = id ? `<p>${esc(t('qa.auto.alDirector'))}</p>` : fraseAuto(t('qa.auto.sinGuardar'));
@@ -79,6 +81,39 @@ export function lineaDelVeredicto(v: VeredictoDeAuto | null, acciones: readonly 
   const n = v.falla?.accion ?? 0;
   const que = n && acciones[n - 1] ? textoDeAccion(acciones[n - 1]) : '';
   return (n ? t('qa.auto.veredicto.detuvo', { n, total: v.total, que, porque }) : t('qa.auto.veredicto.noEmpezo', { porque })).trim();
+}
+
+/** Los segundos que cuenta la pestaña antes de cerrarse sola, tras una corrida que pasó y quedó guardada. */
+export const CUENTA_PARA_CERRAR = 3;
+
+/**
+ * La cuenta que cierra la pestaña de QA tras una corrida que pasó y quedó guardada (pr_qa_close_after_pass): dice 3, 2, 1, un
+ * segundo cada uno, y entonces `cerrar` (la pestaña avisa al Studio de su misión y hace window.close()). `parar` la detiene en
+ * cualquier momento, y entonces no cierra: cerrar el panel u oprimir cualquiera de sus botones la para. Lo del navegador se lo dan.
+ */
+export function cuentaParaCerrar(o: { decir: (n: number) => void; cerrar: () => void; pausa: (ms: number) => Promise<unknown> }) {
+  let turno = 0;
+  let contando = false;
+  return {
+    async empezar() {
+      const mio = ++turno;
+      contando = true;
+      for (let n = CUENTA_PARA_CERRAR; n > 0; n--) {
+        o.decir(n);
+        await o.pausa(1000);
+        if (mio !== turno) return;
+      }
+      contando = false;
+      o.cerrar();
+    },
+    /** Si estaba contando, la para y dice que sí; si no, nada. */
+    parar(): boolean {
+      turno++;
+      const estaba = contando;
+      contando = false;
+      return estaba;
+    },
+  };
 }
 
 /** Una frase sola en el panel: por qué no se pudo o, sin falla, qué pasa. */
@@ -122,7 +157,8 @@ const SIN_RESPUESTA = 15;
 
 /**
  * La corrida del paso, vista desde la pestaña: empezarla, preguntar cómo va y mostrarla. Lo del navegador se lo dan. Si pasó y quedó
- * guardada, `listo` (la pestaña pone el foco en «Volver a mi misión»); nunca vuelve sola: cambiar de pestaña pide un clic (nmx5im6e2tit).
+ * guardada, `listo` (la pestaña pone el foco en «Volver a mi misión» y empieza la cuenta que la cierra: cuentaParaCerrar); si no,
+ * nada: queda el botón, sin cuenta.
  */
 export function corridaAuto(o: {
   /** `desde`: lo último que se vio (VistaDeAuto.n); sin él, lo de ahora. */

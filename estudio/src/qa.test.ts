@@ -6,8 +6,8 @@ import { BORDE_QA, CABECERAS_QA, claveDirectorQa, claveEstacionQa, conEstacion, 
 import { barraDeCaptura, dibujarTrazo, fotoAlEnviar, GROSORES, ROJO } from './capturaQa';
 import type { AccionQa } from '../../src/director/autoQa';
 import type { VistaDeAuto } from '../servidor/autoRun';
-import { corridaAuto, esperaDeLaPagina, fraseAuto, lineaDeAuto, lineaDelVeredicto, panelAuto, textoDeAccion } from './autoPanel';
-import { ponerIdioma } from './textos';
+import { corridaAuto, CUENTA_PARA_CERRAR, cuentaParaCerrar, esperaDeLaPagina, fraseAuto, lineaDeAuto, lineaDelVeredicto, panelAuto, textoDeAccion } from './autoPanel';
+import { ponerIdioma, t } from './textos';
 import { arranqueDeLaCuenta } from './precargaCierre';
 
 const cab = (h: Record<string, string>) => ({ get: (n: string) => h[n.toLowerCase()] ?? null });
@@ -447,10 +447,16 @@ describe('«Auto-run» en la pestaña de QA (pd_auto_qa, trozo 4)', () => {
     // navegador traer al frente la pestaña del Studio)
     expect(pagina).toContain("const volverALaMision = () => director.querySelector<HTMLButtonElement>('[data-qa-volver]')?.click();");
     expect(pagina).toContain("if (x.closest('[data-qa-auto-volver]')) volverALaMision();");
-    // Nunca vuelve sola: un clic del código no cambia de pestaña en ningún navegador (nmx5im6e2tit, nmx5imgr4tit); el botón
-    // toma el foco, listo para un clic o un Enter
-    expect(pagina).not.toMatch(/volver: volverALaMision|cuenta: \(n\)/);
-    expect(pagina).toContain("listo: () => contenido.querySelector<HTMLButtonElement>('[data-qa-auto-volver]')?.focus(),");
+    // Un clic del código no cambia de pestaña en ningún navegador (nmx5im6e2tit, nmx5imgr4tit): el botón toma el foco, listo
+    // para un clic o un Enter, y la pestaña, que abrió el Studio, cuenta y se cierra (pr_qa_close_after_pass)
+    expect(pagina).not.toMatch(/volver: volverALaMision/);
+    expect(pagina).toMatch(/listo: \(\) => \{\s+contenido\.querySelector<HTMLButtonElement>\('\[data-qa-auto-volver\]'\)\?\.focus\(\);\s+void cuenta\.empezar\(\);/);
+    // Al cerrar, el Studio va a la misión antes de que se cierre; si el navegador no la deja cerrar, lo dice
+    expect(pagina).toMatch(/cerrar: \(\) => \{\s+volverALaMision\(\);\s+window\.close\(\);\s+setTimeout\(\(\) => lineaDeCuenta\(tx\('qa\.auto\.noCerro'\)\), 500\);/);
+    // Cerrar el panel, oprimir cualquiera de sus botones u otra corrida paran la cuenta
+    expect(pagina).toMatch(/\[data-qa-auto-cerrar\]'\)\?\.addEventListener\('click', \(\) => \{\s+pararCuenta\(\);/);
+    expect(pagina).toContain("if (x.closest('button')) pararCuenta();");
+    expect(pagina).toMatch(/boton\.addEventListener\('click', \(\) => \{\s+pararCuenta\(\);\s+void corrida\.oprimir\(\);/);
     expect(api).toContain('...(atajo ? { local: true } : {}),');
     expect(RUTA_AUTO).toBe('/__estudio/director/auto');
   });
@@ -474,16 +480,20 @@ describe('«Auto-run» en la pestaña de QA (pd_auto_qa, trozo 4)', () => {
     expect(api).toContain('const dispositivo = p.atajo?.dispositivo ?? p.ir?.dispositivo;');
   });
 
-  it('al final, el veredicto: pasó, con «Back to my mission» resaltado y sin cuenta; o dónde y por qué se detuvo, con el botón (pd_auto_hazlo_tu, nmx3p7n8btit, nmx5im6e2tit)', () => {
+  it('al final, el veredicto: pasó, con «Back to my mission» resaltado y la línea de su cuenta; o dónde y por qué se detuvo, con el botón y sin cuenta (pd_auto_hazlo_tu, nmx3p7n8btit, pr_qa_close_after_pass)', () => {
     ponerIdioma('en');
     const volver = '<button type="button" data-qa-auto-volver>Back to my mission</button>';
-    // Pasó y quedó guardada: el veredicto, lo que queda para el director y que vuelve con un clic, sin capturas ni pregunta, y
-    // sin prometer que vuelve sola: el navegador no deja cambiar de pestaña sin el clic de la persona
-    expect(panelAuto(va({ corriendo: false, resultado: { ok: true, id: 'a1' } }), auto)).toBe('<p class="qa-auto-bien">The check passed: every action and every wait found what it should.</p><p>What only eyes can judge, the director compares in its captures in the next review.</p><p class="qa-auto-vuelve">Press «Back to my mission» (or Enter) to go back to the Studio: the browser only switches tabs with your click.</p><button type="button" class="primario" data-qa-auto-volver>Back to my mission</button>');
+    // Pasó y quedó guardada: el veredicto, lo que queda para el director y la línea donde la pestaña cuenta antes de cerrarse,
+    // sin capturas ni pregunta
+    expect(panelAuto(va({ corriendo: false, resultado: { ok: true, id: 'a1' } }), auto)).toBe('<p class="qa-auto-bien">The check passed: every action and every wait found what it should.</p><p>What only eyes can judge, the director compares in its captures in the next review.</p><p class="qa-auto-vuelve" data-qa-auto-cuenta>Press «Back to my mission» (or Enter) to go back to the Studio; this tab stays open.</p><button type="button" class="primario" data-qa-auto-volver>Back to my mission</button>');
+    expect(t('qa.auto.cierra', { n: 3 })).toBe('This tab closes by itself in 3 and the browser shows the Studio, on your mission. To stay here, close this panel.');
+    expect(t('qa.auto.noCerro')).toBe('The browser did not let this tab close: press «Back to my mission» (or Enter) to go back to the Studio.');
     ponerIdioma('es');
     const bienEs = panelAuto(va({ corriendo: false, resultado: { ok: true, id: 'a1' } }), auto);
-    expect(bienEs).toContain('Oprime «Volver a mi misión» (o Enter) para regresar al Studio');
-    expect(bienEs).not.toMatch(/en 3|3, 2, 1/);
+    expect(bienEs).toContain('Oprime «Volver a mi misión» (o Enter) para regresar al Studio; esta pestaña se queda abierta.');
+    expect(bienEs).toContain('data-qa-auto-cuenta');
+    expect(t('qa.auto.cierra', { n: 2 })).toBe('Esta pestaña se cierra sola en 2 y el navegador muestra el Studio, en tu misión. Para quedarte aquí, cierra este panel.');
+    expect(t('qa.auto.noCerro')).toMatch(/^El navegador no dejó cerrar esta pestaña/);
     ponerIdioma('en');
     // La que no se pudo guardar, dicha como es: el director no la verá
     const sinGuardar = panelAuto(va({ corriendo: false, resultado: { ok: true } }), auto);
@@ -558,11 +568,11 @@ describe('«Auto-run» en la pestaña de QA (pd_auto_qa, trozo 4)', () => {
     return { c, visto, pausas };
   };
 
-  it('si la prueba pasó, «Back to my mission» toma el foco y espera el clic, sin cuenta ni vuelta sola; si se detuvo, tampoco (pd_auto_hazlo_tu, nmx5im6e2tit)', async () => {
+  it('si la prueba pasó y quedó guardada, `listo` (el foco en «Back to my mission» y la cuenta que cierra); si se detuvo o no se guardó, no (pd_auto_hazlo_tu, pr_qa_close_after_pass)', async () => {
     ponerIdioma('en');
     const bien = conFinal([{ vista: va({ accion: 1 }) }, { vista: fin }]);
     await bien.c.oprimir();
-    // Un clic del código no trae al frente la pestaña del Studio en ningún navegador: el final es el botón con el foco
+    // La corrida no cuenta por sí misma: lo hace la pestaña con cuentaParaCerrar, solo desde `listo`
     expect(bien.visto).toEqual(['Opening the app…', 'acción 0', 'acción 1', 'pasó', 'foco en volver']);
     expect(bien.pausas).not.toContain(1000);
     const mal = conFinal([{ vista: va({ corriendo: false, accion: 2, resultado: { ok: false, id: 'a1', falla: { accion: 2, codigo: 'noSeVio', datos: { texto: 'x', segundos: 5 } } } }) }]);
@@ -572,8 +582,45 @@ describe('«Auto-run» en la pestaña de QA (pd_auto_qa, trozo 4)', () => {
     const sinGuardar = conFinal([{ vista: va({ corriendo: false, accion: 3, resultado: { ok: true } }) }]);
     await sinGuardar.c.oprimir();
     expect(sinGuardar.visto).not.toContain('foco en volver');
-    // La corrida ya no lleva cuenta que parar
     expect(Object.keys(bien.c)).toEqual(['oprimir', 'alCargar']);
+  });
+
+  it('la cuenta que cierra la pestaña: 3, 2, 1, un segundo cada uno, y cierra; parada a tiempo, no cierra (pr_qa_close_after_pass)', async () => {
+    const visto: string[] = [];
+    const pausas: number[] = [];
+    let soltar: (() => void)[] = [];
+    let quieta = false;
+    const pausa = (ms: number) => {
+      pausas.push(ms);
+      return quieta ? new Promise<void>((ok) => void soltar.push(ok)) : Promise.resolve();
+    };
+    const cuenta = cuentaParaCerrar({ decir: (n) => void visto.push(String(n)), cerrar: () => void visto.push('cierra'), pausa });
+    expect(CUENTA_PARA_CERRAR).toBe(3);
+    await cuenta.empezar();
+    expect(visto).toEqual(['3', '2', '1', 'cierra']);
+    expect(pausas).toEqual([1000, 1000, 1000]);
+    // Ya cerró: parar no tiene qué parar
+    expect(cuenta.parar()).toBe(false);
+    // Cerrar el panel u oprimir uno de sus botones a media cuenta: no cierra
+    visto.length = 0;
+    quieta = true;
+    const contando = cuenta.empezar();
+    await new Promise((ok) => setTimeout(ok, 0));
+    expect(visto).toEqual(['3']);
+    expect(cuenta.parar()).toBe(true);
+    soltar.splice(0).forEach((f) => f());
+    await contando;
+    expect(visto).toEqual(['3']);
+    // Una cuenta nueva deja sin efecto la anterior: solo una cierra
+    visto.length = 0;
+    const vieja = cuenta.empezar();
+    await new Promise((ok) => setTimeout(ok, 0));
+    quieta = false;
+    const nueva = cuenta.empezar();
+    soltar.splice(0).forEach((f) => f());
+    await Promise.all([vieja, nueva]);
+    expect(visto.filter((x) => x === 'cierra')).toEqual(['cierra']);
+    soltar = [];
   });
 
   it('de vuelta en la misión, el paso dice el veredicto de su última corrida, en los dos idiomas; sin corrida, nada (pd_auto_hazlo_tu)', () => {
