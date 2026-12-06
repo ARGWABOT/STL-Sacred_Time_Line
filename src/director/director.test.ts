@@ -2749,11 +2749,11 @@ describe('los pasos que se hacen en el Studio se marcan solos', () => {
     const base = { ...proyectoVacio(), equipo: [{ id: TITULAR, nombre: 'Ana', correo: 'ana@ejemplo.com' }] };
     expect(validarProyecto({ ...base, equipo: [{ ...base.equipo[0], lee: ['es', 'en'] } as Integrante] })).toEqual([]);
     expect(validarProyecto({ ...base, equipo: [{ ...base.equipo[0], lee: 'fr' } as unknown as Integrante] })).toEqual([]);
-    // La línea «Team» dice solo el idioma de la interfaz; sin elegir, el inglés, el idioma principal
-    expect(idiomaEnLaBandeja('en')).toBe("write to them in English, the interface's language");
-    expect(idiomaEnLaBandeja('es')).toBe("write to them in Spanish, the interface's language");
-    expect(idiomaEnLaBandeja()).toBe("write to them in English, the interface's language");
-    expect(reglaDeIdiomaEnLaBandeja('en')).toMatch(/^Write every answer, mission, document and message in English, the language chosen in the Studio's interface/);
+    // La línea «Team» dice solo el idioma de ese proyecto (nmxcf7prftit); sin elegir, el inglés, el idioma principal
+    expect(idiomaEnLaBandeja('en')).toBe("write to them in English, this project's language");
+    expect(idiomaEnLaBandeja('es')).toBe("write to them in Spanish, this project's language");
+    expect(idiomaEnLaBandeja()).toBe("write to them in English, this project's language");
+    expect(reglaDeIdiomaEnLaBandeja('en')).toMatch(/^Write every answer, mission, document and message in English, the language chosen for this project in the Studio/);
     expect(reglaDeIdiomaEnLaBandeja('es')).toContain('in Spanish, the language chosen');
     expect(reglaDeIdiomaEnLaBandeja()).toContain('in English, the language chosen');
     expect(reglaDeIdiomaEnLaBandeja('en')).toContain('whatever language the notes are written or dictated in');
@@ -2764,8 +2764,11 @@ describe('los pasos que se hacen en el Studio se marcan solos', () => {
     // La bandeja lo dice, sin «reads …»; el encargo del director ya no lo repite, porque la bandeja va dentro de él
     // (pd_auditoria_redundancias, parte 4)
     const bandeja = readFileSync(new URL('../../tools/director/bandeja.ts', import.meta.url), 'utf8');
-    expect(bandeja).toContain('idiomaEnLaBandeja(local.idioma)');
-    expect(bandeja).toContain('reglaDeIdiomaEnLaBandeja(local.idioma)');
+    // Con el idioma del proyecto que se atiende, también con --proyecto <id> (nmxcf7prftit)
+    expect(bandeja).toContain('const idiomaAqui = idiomaDelProyecto(local, id);');
+    expect(bandeja).toContain('idiomaEnLaBandeja(idiomaAqui)');
+    expect(bandeja).toContain('reglaDeIdiomaEnLaBandeja(idiomaAqui)');
+    expect(bandeja).not.toMatch(/local\.idioma\b|\(await leerLocal\(raiz\)\)\.idioma\b/);
     expect(bandeja).not.toMatch(/\.lee\b/);
     const revisor = readFileSync(new URL('../../estudio/servidor/revisor.ts', import.meta.url), 'utf8');
     expect(revisor).not.toContain('COMO_LEE_CADA_UNO');

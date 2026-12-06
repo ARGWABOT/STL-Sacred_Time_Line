@@ -88,7 +88,7 @@ export const en: Record<keyof typeof es, Texto> = {
   'docs.decisionRespondida': 'Decision {hechas} of {total}, answered: it is in the Inbox, for the director.',
 
   // The language selector, at the foot of the sidebar
-  'idioma.grupo': 'Interface language',
+  'idioma.grupo': 'This project\'s language',
   'idioma.es': 'Spanish',
   'idioma.en': 'English',
   'idioma.noGuardado': 'The language changed here, but it could not be saved on this computer: reloading may bring back the previous one.',

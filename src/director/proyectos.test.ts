@@ -6,7 +6,8 @@ import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { proyectoVacio, validarPlan, validarProyecto, type Integrante } from './director';
 import { comprobarRepositorio, esSubcarpeta, iniciarSiNoEsGit, razonDeGit } from './repositorio';
-import { abrirMemoria, esRegistroDe, lineasDeSTL, localSinElProyecto, puedeSubir, queSeBorra, quitarProyecto, sinExclusionDeSTL, sinLineasDeSTL, guardarCuentaGit, guardarAyudaVista, guardarTodoConElModelo,prorrogarRevision, retomarAparte, pedirAclaracion, marcarAclaracion, huellaDelPlan, guardarHuella, planCambiadoTrasCierre, cambiarCorreoDelEquipo, guardarPlanDeClaude, CANDADO_LOCAL, CANDADO_VIEJO_MS, correoValido, corteDeRevision, crearProyecto, directorTrabajando, revisionDe, revisionesNormales, revisionesDeOtros, revisionCorriendo, proyectosRevisando, elegirActivo, enDisco, guardarActivo, guardarPermiso, cambiarSkillsAutorizadas, guardarRutaRepositorio, idDeNombre, leerLocal, leerRutaRepositorio, marcarLanzada, marcarRevision, marcarUrgencia, memoriaDe, MISION_PEDIR_DIAGNOSTICO, MISION_PEDIR_PLANTEAMIENTO, mismoCorreo, pedirRevision, pedirUrgencia, proyectosLocales, reintentoDe, rutasDe, SUBE_SOLO, ubicar, urgenciaActiva } from './proyectos';
+import { idiomaDelProyecto } from './idioma';
+import { guardarIdioma, abrirMemoria, esRegistroDe, lineasDeSTL, localSinElProyecto, puedeSubir, queSeBorra, quitarProyecto, sinExclusionDeSTL, sinLineasDeSTL, guardarCuentaGit, guardarAyudaVista, guardarTodoConElModelo,prorrogarRevision, retomarAparte, pedirAclaracion, marcarAclaracion, huellaDelPlan, guardarHuella, planCambiadoTrasCierre, cambiarCorreoDelEquipo, guardarPlanDeClaude, CANDADO_LOCAL, CANDADO_VIEJO_MS, correoValido, corteDeRevision, crearProyecto, directorTrabajando, revisionDe, revisionesNormales, revisionesDeOtros, revisionCorriendo, proyectosRevisando, elegirActivo, enDisco, guardarActivo, guardarPermiso, cambiarSkillsAutorizadas, guardarRutaRepositorio, idDeNombre, leerLocal, leerRutaRepositorio, marcarLanzada, marcarRevision, marcarUrgencia, memoriaDe, MISION_PEDIR_DIAGNOSTICO, MISION_PEDIR_PLANTEAMIENTO, mismoCorreo, pedirRevision, pedirUrgencia, proyectosLocales, reintentoDe, rutasDe, SUBE_SOLO, ubicar, urgenciaActiva } from './proyectos';
 
 const raiz = mkdtempSync(join(tmpdir(), 'estudio-proyectos-'));
 cpSync(join(__dirname, '..', '..', 'plantilla'), join(raiz, 'plantilla'), { recursive: true });
@@ -627,6 +628,38 @@ describe('la revisión pedida desde el Studio', () => {
     const archivo = join(raiz, 'estudio.local.json');
     writeFileSync(archivo, JSON.stringify({ ...JSON.parse(readFileSync(archivo, 'utf8')), planDeClaude: 'gratis' }));
     expect((await leerLocal(raiz)).planDeClaude).toBeUndefined();
+  });
+
+  it('cada proyecto guarda su idioma con su id; el que no tiene el suyo se queda con el general (nmxcf7prftit)', async () => {
+    const archivo = join(raiz, 'estudio.local.json');
+    const original = readFileSync(archivo, 'utf8');
+    try {
+      writeFileSync(archivo, JSON.stringify({ ...JSON.parse(original), idioma: undefined, idiomas: undefined }));
+      // El primero que se elige para un proyecto queda también como el general, si aún no había
+      await guardarIdioma(raiz, 'en', 'stl-studio');
+      expect((await leerLocal(raiz)).idioma).toBe('en');
+      await guardarIdioma(raiz, 'es', 'mappa');
+      const l = await leerLocal(raiz);
+      expect(l.idiomas).toEqual({ 'stl-studio': 'en', mappa: 'es' });
+      expect(l.idioma).toBe('en');
+      expect(idiomaDelProyecto(l, 'mappa')).toBe('es');
+      expect(idiomaDelProyecto(l, 'stl-studio')).toBe('en');
+      // Sin el suyo, el general
+      expect(idiomaDelProyecto(l, 'app')).toBe('en');
+      // Sin proyecto activo y sin decir cuál, el general; sin id, ES · EN cambia el general y no el de ningún proyecto
+      await guardarIdioma(raiz, 'es');
+      const g = await leerLocal(raiz);
+      expect(g.idioma).toBe('es');
+      expect(g.idiomas).toEqual({ 'stl-studio': 'en', mappa: 'es' });
+      // Lo que no es un idioma no se guarda
+      writeFileSync(archivo, JSON.stringify({ ...JSON.parse(readFileSync(archivo, 'utf8')), idiomas: { mappa: 'fr', app: 'en', '': 'es' } }));
+      expect((await leerLocal(raiz)).idiomas).toEqual({ app: 'en' });
+      // Quitar un proyecto se lleva su idioma
+      expect(localSinElProyecto({ activo: null, repositorios: { a: '/a', b: '/b' }, idiomas: { a: 'es', b: 'en' } }, 'a', null).idiomas).toEqual({ b: 'en' });
+      expect(localSinElProyecto({ activo: null, repositorios: { a: '/a' }, idiomas: { a: 'es' } }, 'a', null)).not.toHaveProperty('idiomas');
+    } finally {
+      writeFileSync(archivo, original);
+    }
   });
 
   it('un cambio no borra las claves que el código que lo hace no conoce: así se perdió la dirección del respaldo del Studio (pd_respaldo_direccion)', async () => {

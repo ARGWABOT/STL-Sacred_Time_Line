@@ -60,7 +60,7 @@ describe('las palabras del método, en el idioma de la interfaz (nmwcp5wdhtit)',
 
   it('el cierre lo exige, y también --aplicar', () => {
     const bandeja = readFileSync(join(__dirname, '..', '..', 'tools', 'director', 'bandeja.ts'), 'utf-8');
-    expect(bandeja).toContain('const otroIdioma = textosEnOtroIdioma(plan, desde, (await leerLocal(raiz)).idioma, lectorDeDocumentos(elegido, repo));');
+    expect(bandeja).toContain('const otroIdioma = textosEnOtroIdioma(plan, desde, idiomaDelProyecto(await leerLocal(raiz), elegido), lectorDeDocumentos(elegido, repo));');
     expect(bandeja).toContain("const enOtroIdioma = textosEnOtroIdioma(r.plan, r.plan.revisado ?? '', idioma, lectorDeDocumentos(elegido, repo));");
   });
 });

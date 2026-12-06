@@ -101,12 +101,12 @@ describe('los nombres en el idioma de la interfaz (pd_nombres_dos_idiomas)', () 
 
   it('la bandeja lo pide, el plan lo valida y la interfaz lo muestra', () => {
     const leer = (r: string) => readFileSync(new URL(r, import.meta.url), 'utf8');
-    expect(leer('../../tools/director/bandeja.ts')).toContain('lineasDeOtroIdioma(plan, proyecto.objetivo, local.idioma, proyecto.correcciones, proyecto)');
+    expect(leer('../../tools/director/bandeja.ts')).toContain('lineasDeOtroIdioma(plan, proyecto.objetivo, idiomaAqui, proyecto.correcciones, proyecto)');
     expect(leer('./director.ts')).toContain('errores.push(...erroresDeTraducciones(plan.traducciones));');
     const app = leer('../../estudio/src/app.ts');
     expect(app).toContain('Object.assign(nuevo, proyectoEnSuIdioma(nuevo.plan, nuevo.proyecto, idiomaActual()));');
     // Y el selector lo pasa al idioma nuevo antes de repintar, en cada cambio (nmwpx3ru1tit)
-    const cambiar = app.slice(app.indexOf('async function cambiarIdioma('), app.indexOf('sonidosAlCambiarIdioma();'));
+    const cambiar = app.slice(app.indexOf('async function cambiarIdioma('), app.indexOf('sonidosAlCambiarIdioma();', app.indexOf('async function cambiarIdioma(')));
     expect(cambiar).toContain('Object.assign(d, proyectoEnSuIdioma(d.plan, d.proyecto, idioma));');
     expect(cambiar.indexOf('proyectoEnSuIdioma(')).toBeLessThan(cambiar.indexOf('pintar();'));
   });

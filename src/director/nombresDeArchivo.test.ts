@@ -39,7 +39,7 @@ describe('regla dura: los nombres de archivo, en el idioma de la interfaz (nmx3i
     // La misma revisión aplica varios parches: el plan guardado es el del último cierre, nunca el del parche anterior
     const bandeja = readFileSync('tools/director/bandeja.ts', 'utf8');
     expect(bandeja).toContain('nombresEnOtroIdioma(r.plan, planGuardado(rutasDe(elegido).plan), r.plan.revisado');
-    expect(bandeja).toContain('nombresEnOtroIdioma(plan, guardado, desde, (await leerLocal(raiz)).idioma');
+    expect(bandeja).toContain('nombresEnOtroIdioma(plan, guardado, desde, idiomaDelProyecto(await leerLocal(raiz), elegido)');
     expect(bandeja.split('for (const f of nombresAjenos) console.error(`- ${f.donde}: ${f.problema}`);')).toHaveLength(3);
   });
 

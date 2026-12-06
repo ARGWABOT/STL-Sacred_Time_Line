@@ -122,13 +122,13 @@ import { actividadDeProyecto, automaticoDisponible, conversacionDeProyecto, conv
 import { corridasGuardadas, detenerMedicion, empezarMedicion, estadoDeMedicion, midiendo } from './medidor.ts';
 import { ALCANCES, casosDelAlcance, casosMedibles, type Alcance } from '../../src/director/corrida.ts';
 import { esPlanDeClaude, PLANES_DE_CLAUDE, type PlanDeClaude } from '../../src/director/consumoDelPlan.ts';
-import { esIdioma } from '../../src/director/idioma.ts';
+import { esIdioma, idiomaDelProyecto } from '../../src/director/idioma.ts';
 import { avanzaAlgo, esEntregaInterna, etapaDelCandado, todosProbados } from '../../src/director/candadoUrgencia.ts';
 import { esElStudio, guardarAsistente, guardarCuentaGit, guardarIdioma, guardarRespaldoDelStudio, ponerRespaldoPublico, queSeBorra, quitarProyecto } from '../../src/director/proyectos.ts';
 import { compararCuenta, cuentaQueApruebaUsar, entradaDeGh, entrarConGh, esCuentaGitHub, loginDeGitHubSinEsperar, seguirCuentaAlEntrar, sesionActivaDeGh, sesionesDeGh, usarSesionDeGh, vigiaDeCuentaGh, type AvisoDelVigia, type LecturaDeGh, type SeguimientoDeCuenta } from '../../src/director/cuentaGit.ts';
 import { abreSolo, ESFUERZO_DEL_ASISTENTE, estadoAlAbrir, estadoAsistenteDe, revisarInstalacion } from '../../src/director/asistente.ts';
 import type { EstadoVoz } from '../../src/director/instalacionVoz.ts';
-import { alinearSemilla, instalarSemilla } from '../../src/director/semilla.ts';
+import { alinearSemilla, ID_SEMILLA, instalarSemilla } from '../../src/director/semilla.ts';
 import { autorizadasPara, autorizadosDelPaso, revisarPedido, valePara } from './permisosNegados.ts';
 import { comprobarPrivado, repoDeGithub, Respaldo } from './respaldo.ts';
 import { guardarSkills, panelDeSkills } from './skillsDelProyecto.ts';
@@ -1237,12 +1237,16 @@ export function servidorDirector(): Plugin {
     const id = idDeNombre(nombre, Object.keys((await leerLocal(raiz)).repositorios));
     await guardarRutaRepositorio(raiz, id, x.ruta);
     if (yaTenia) return id;
+    // El idioma del proyecto nuevo (nmxcf7prftit): el de la interfaz al entregarlo, guardado como el suyo, para que al
+    // activarlo la interfaz no cambie de idioma
+    const idiomaDeLaEntrega = idiomaDelProyecto(await leerLocal(raiz)) ?? 'es';
+    await guardarIdioma(raiz, idiomaDeLaEntrega, id);
     const archivos = await crearProyecto(raiz, {
       id, nombre, tipo: x.tipo, contexto: x.contexto, metaInicial: x.metaInicial, terminado: x.terminado, url: x.remoto,
       titular: { nombre: x.yo.nombre, correo: x.yo.correo },
       ...(x.historialIA?.length ? { historialIA: x.historialIA } : {}),
-      // Su arranque, en el idioma de la interfaz (nota nmw9wgco4tit)
-      idioma: (await leerLocal(raiz)).idioma ?? 'es',
+      // Su arranque, en el idioma de la interfaz (nota nmw9wgco4tit): el que se ve al entregarlo, que queda como el suyo
+      idioma: idiomaDeLaEntrega,
       // Con «Entregar y pedir su diagnóstico», sin la misión que solo pedía pedirlo (pd_entregar_y_diagnosticar)
       ...(x.diagnosticoPedido ? { diagnosticoPedido: true } : {}),
       // Contado en otro idioma (pd_campo_libre; nmwjm4r7atit, nmwjm4dcjtit): el original junto a la traducción, o la marca
@@ -1576,7 +1580,7 @@ export function servidorDirector(): Plugin {
           const activo = (await leerLocal(raiz)).activo;
           await anotarEnSuIdioma(raiz, () => ({ quien: EL_STUDIO, que: tb('bitacora.recargaConOtroActivo', { que: tipo === 'reinicio' ? tb('bitacora.reinicioPagina') : tb('bitacora.recargoPagina'), causa }), desde: tb('bitacora.desde.servidorCambioArchivos'), ...(activo ? { proyecto: activo } : {}) }));
           if (!activo) return;
-          ponerIdioma((await leerLocal(raiz)).idioma ?? 'es');
+          ponerIdioma(idiomaDelProyecto(await leerLocal(raiz)) ?? 'es');
           const yo = await leerIdentidad(raiz, activo);
           if (!yo.rol) return;
           // La causa, en el idioma de la persona (la de la bitácora va en castellano, como sus demás líneas)
@@ -1602,7 +1606,7 @@ export function servidorDirector(): Plugin {
         const url = new URL(req.url ?? '/', 'http://x');
         const ruta = url.pathname.replace(/\/+$/, '') || '/';
         // Lo que el servidor explica sale en el idioma de la interfaz (pd_idiomas): el guardado en este computador
-        ponerIdioma((await leerLocal(raiz)).idioma ?? 'es');
+        ponerIdioma(idiomaDelProyecto(await leerLocal(raiz)) ?? 'es');
         // Solo el Studio decide: una petición que cambia algo y viene de otra página (otro sitio abierto en el navegador o
         // una pestaña a medida, que corre aislada) se rechaza
         if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -1762,8 +1766,9 @@ export function servidorDirector(): Plugin {
               modoPermisos: (await leerLocal(raiz)).modoPermisos ?? 'autorizado',
               // Tu plan de Claude, si lo dijiste: lo usa la recomendación del modelo
               planDeClaude: (await leerLocal(raiz)).planDeClaude ?? null,
-              // El idioma de la interfaz en este computador; null: la página toma el del navegador y lo guarda (pd_idiomas)
-              idioma: (await leerLocal(raiz)).idioma ?? null,
+              // El idioma de este proyecto, el suyo o el general (nmxcf7prftit): la interfaz lo toma al cargar y al cambiar de
+              // proyecto; null: la página toma el del navegador y lo guarda (pd_idiomas)
+              idioma: idiomaDelProyecto(await leerLocal(raiz), id) ?? null,
               // Si se puede elegir «Automático, vigilado» y, si no, lo que le falta: lo último que se supo, sin esperar a la
               // ayuda de Claude Code (mientras no se sabe, se ofrece, y guardarlo lo comprueba)
               automatico: automaticoSabido() === false ? { admite: false, porque: porQueSinAutomatico() } : { admite: true },
@@ -1841,7 +1846,7 @@ export function servidorDirector(): Plugin {
             const cuerpo = await leerCuerpo(req);
             const texto = typeof cuerpo.texto === 'string' ? cuerpo.texto.trim().slice(0, MAX_TEXTO) : '';
             // En la misma llamada, la traducción al idioma de la interfaz si se contó en otro (nmwjl8tuutit)
-            const comprobacion = texto ? await comprobarCuenta(texto, (await leerLocal(raiz)).idioma ?? 'es') : null;
+            const comprobacion = texto ? await comprobarCuenta(texto, idiomaDelProyecto(await leerLocal(raiz)) ?? 'es') : null;
             // Solo qué encontró, nunca lo contado: la bitácora no guarda las palabras de la persona
             await anotar(raiz, { quien: EL_STUDIO, que: !comprobacion ? tb('bitacora.noComprobo') : tb('bitacora.comprobo', { que: comprobacion.falta.includes('que') ? tb('bitacora.faltaQue') : tb('bitacora.diceQue'), meta: comprobacion.falta.includes('meta') ? tb('bitacora.faltaMeta') : tb('bitacora.diceMeta') }), desde: tb('bitacora.desde.entregarDiagnostico') });
             return responder(res, 200, { comprobacion });
@@ -2262,14 +2267,17 @@ export function servidorDirector(): Plugin {
             if (g.texto) return responder(res, 200, { texto: g.texto });
             return responder(res, 400, { error: g.error });
           }
-          // El idioma de la interfaz: en la configuración de este computador, para todos los proyectos y fuera de git (pd_idiomas)
+          // El idioma de la interfaz: en la configuración de este computador, fuera de git (pd_idiomas), y por proyecto
+          // (nmxcf7prftit): ES · EN cambia solo el del proyecto activo; sin proyecto activo, el general
           if (ruta === '/idioma' && req.method === 'POST') {
             const { idioma } = await leerCuerpo(req);
             if (!esIdioma(idioma)) return responder(res, 400, { error: t('servidor.api.idiomaNoEsta') });
-            await guardarIdioma(raiz, idioma);
+            const activoAhora = await activo();
+            await guardarIdioma(raiz, idioma, activoAhora);
             ponerIdioma(idioma);
-            // La semilla de STL Studio que nadie ha tocado se muestra en el idioma nuevo (semilla.ts); si no se pudo, sigue en el suyo
-            await alinearSemilla(raiz, idioma).catch(() => false);
+            // La semilla de STL Studio que nadie ha tocado se muestra en el idioma nuevo (semilla.ts), si es ella la que
+            // cambió de idioma (o no hay ninguno activo); si no se pudo, sigue en el suyo
+            if (!activoAhora || activoAhora === ID_SEMILLA) await alinearSemilla(raiz, idioma).catch(() => false);
             await anotar(raiz, { quien: await quienAqui(), que: tb('bitacora.quedaIdioma', { idioma: idioma === 'en' ? tb('bitacora.idiomaIngles') : tb('bitacora.idiomaEspanol') }), desde: tb('bitacora.desde.idiomaNavegador') });
             return responder(res, 200, { idioma });
           }
@@ -2357,13 +2365,16 @@ export function servidorDirector(): Plugin {
             if (antes && antes !== id) await notasEnCurso.esperar(antes, TOPE_CAMBIO_CON_NOTA_MS);
             await guardarActivo(raiz, id);
             olvidarIdentidad();
+            // La interfaz pasa al idioma de ese proyecto (nmxcf7prftit): el servidor, desde ya; la página, con lo que devuelve
+            const idioma = idiomaDelProyecto(await leerLocal(raiz), id) ?? null;
+            if (idioma) ponerIdioma(idioma);
             const nombre = (await leerProyecto(id).catch(() => null))?.nombre || id;
             await anotar(raiz, { quien: await quienAqui(), que: tb('bitacora.cambiaProyecto', { nombre }), desde: tb('bitacora.desde.selectorProyecto'), proyecto: id });
             // La sesión activa de gh sigue a la cuenta aprobada de ese proyecto (nmw9xvydetit)
             const cuentaGh = await seguirCuenta(id);
             const cambio = cambioDeCuenta(cuentaGh, id, tb('bitacora.desde.alCambiarProyecto'));
             if (cambio) await anotar(raiz, cambio);
-            return responder(res, 200, { id, cuentaGh });
+            return responder(res, 200, { id, cuentaGh, idioma });
           }
           // Lo mismo al cargar el Studio: la página lo pide una vez, para el proyecto activo
           if (ruta === '/cuenta-git/seguir' && req.method === 'POST') {
@@ -2393,7 +2404,7 @@ export function servidorDirector(): Plugin {
             try {
               if (req.method === 'GET') return responder(res, 200, { borra: await queSeBorra(raiz, quitar) });
               if (cuerpo.confirmo !== true) return responder(res, 400, { error: t('servidor.api.quitarSinConfirmo') });
-              const r = await quitarProyecto(raiz, quitar, { idioma: (await leerLocal(raiz)).idioma });
+              const r = await quitarProyecto(raiz, quitar, { idioma: idiomaDelProyecto(await leerLocal(raiz), quitar) });
               repos.delete(quitar);
               caches.delete(quitar);
               olvidarIdentidad();

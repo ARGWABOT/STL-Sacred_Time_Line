@@ -86,7 +86,7 @@ export const es = {
   'docs.decisionRespondida': 'Decisión {hechas} de {total}, respondida: quedó en el Buzón, para el director.',
 
   // El selector de idioma, al pie de la barra
-  'idioma.grupo': 'Idioma de la interfaz',
+  'idioma.grupo': 'Idioma de este proyecto',
   'idioma.es': 'Español',
   'idioma.en': 'Inglés',
   'idioma.noGuardado': 'El idioma cambió aquí, pero no se pudo guardar en este computador: al recargar puede volver el de antes.',

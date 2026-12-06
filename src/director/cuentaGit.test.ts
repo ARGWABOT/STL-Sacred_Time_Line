@@ -254,7 +254,8 @@ describe('la sesión activa de gh sigue a la cuenta aprobada de cada proyecto (n
     expect(seguir).toContain("ghSinEsperar(['auth', 'status'])");
     expect(seguir).not.toContain("'token'");
     const api = readFileSync(new URL('../../estudio/servidor/api.ts', import.meta.url), 'utf-8');
-    expect(api).toContain('return responder(res, 200, { id, cuentaGh });');
+    // Con el idioma de ese proyecto, que la interfaz toma al cambiar (nmxcf7prftit)
+    expect(api).toContain('return responder(res, 200, { id, cuentaGh, idioma });');
     expect(api).toContain("cambioDeCuenta(cuentaGh, id, tb('bitacora.desde.alCambiarProyecto'))");
     expect(api).toContain("if (ruta === '/cuenta-git/seguir' && req.method === 'POST') {");
     const app = readFileSync(new URL('../../estudio/src/app.ts', import.meta.url), 'utf-8');

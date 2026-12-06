@@ -5146,17 +5146,18 @@ export function validarEstado(estado: EstadoDirector, plan: Plan): string[] {
 const NOMBRE_IDIOMA: Record<Idioma, string> = { es: 'Spanish', en: 'English' };
 
 /**
- * El idioma en que se le escribe a la persona, para la línea «Team» de la bandeja: el elegido en la interfaz (Local ›
- * idioma) y, si nunca se eligió, el inglés, el idioma principal del Studio. Sin preguntar qué idiomas entiende: «tus
+ * El idioma en que se le escribe a la persona, para la línea «Team» de la bandeja: el de ese proyecto (idioma.ts ›
+ * idiomaDelProyecto: el suyo o el general; nmxcf7prftit) y, si nunca se eligió, el inglés, el idioma principal del Studio. Sin preguntar qué idiomas entiende: «tus
  * idiomas» salió entero (notas nmwo4ffkwtit y nmwo4fgrvtit). Pura.
  */
-export const idiomaEnLaBandeja = (interfaz?: Idioma) => `write to them in ${NOMBRE_IDIOMA[interfaz ?? 'en']}, the interface's language`;
+export const idiomaEnLaBandeja = (interfaz?: Idioma) => `write to them in ${NOMBRE_IDIOMA[interfaz ?? 'en']}, this project's language`;
 
 /** La regla que acompaña la línea «Team»: todo lo que la persona lee va en el idioma de la interfaz (nmw6p6l8qtit). Pura. */
 export const reglaDeIdiomaEnLaBandeja = (interfaz?: Idioma) => {
   const idioma = NOMBRE_IDIOMA[interfaz ?? 'en'];
   // La auditoría del idioma (nmwdxm0oztit): ni una cita en otro idioma dentro de lo que la persona lee
-  return `Write every answer, mission, document and message in ${idioma}, the language chosen in the Studio's interface («ES · EN»), whatever language the notes are written or dictated in. ` +
+  // Por proyecto (nmxcf7prftit): el que se eligió para este proyecto con «ES · EN», que la interfaz toma al activarlo
+  return `Write every answer, mission, document and message in ${idioma}, the language chosen for this project in the Studio («ES · EN»), whatever language the notes are written or dictated in. ` +
     `Everything a person reads goes wholly in ${idioma}, also what you quote from a note, an old answer or a text they must type: say it in ${idioma}, never in another language (--aplicar and --listo refuse it).`;
 };
 

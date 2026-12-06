@@ -5,13 +5,17 @@
 // para donde no hay página (los temporizadores, el chequeo de salud, el lanzador del director, la transcripción): arma la línea
 // después de poner ese idioma, por si algún dato la necesita.
 import { anotar, type EventoPorAnotar } from '../../src/director/bitacora.ts';
+import { idiomaDelProyecto } from '../../src/director/idioma.ts';
 import { leerLocal } from '../../src/director/proyectos.ts';
 import { ponerIdioma } from '../src/textos.ts';
 
-/** Pone el idioma del servidor: el guardado en este computador, o 'en'. Si no se puede leer, deja el que había. */
+/**
+ * Pone el idioma del servidor: el que muestra la interfaz, el del proyecto activo o el general (idiomaDelProyecto;
+ * nmxcf7prftit), o 'en'. Si no se puede leer, deja el que había.
+ */
 export async function idiomaDeEsteComputador(raiz: string): Promise<void> {
   try {
-    ponerIdioma((await leerLocal(raiz)).idioma ?? 'en');
+    ponerIdioma(idiomaDelProyecto(await leerLocal(raiz)) ?? 'en');
   } catch {
     // Sin la configuración, sigue en el idioma de ahora
   }

@@ -140,6 +140,7 @@ import { rotulosDeLaInterfaz } from '../../src/director/rotulosDelIdioma.ts';
 import { nombresEnOtroIdioma } from '../../src/director/nombresDeArchivo.ts';
 import { auditoriaDelMes, auditoriaSinEscribir, conLimpiezaTrasLaPuerta, limpiezaQueFalta } from '../../src/director/rebase.ts';
 import type { Nota } from '../../src/director/director.ts';
+import { idiomaDelProyecto } from '../../src/director/idioma.ts';
 import { CARPETA, corteDeRevision, pedidaPorPersona,enDisco as enDiscoDe, escribirDeUnaVez, guardarHuella, planCambiadoTrasCierre, leerLocal, leerRutaRepositorio, marcarAclaracion, marcarRevision, marcarUrgencia, marcarVigilia, reintentoDe, revisionDe, rutasDe, skillsPorLeer, ubicar, urgenciaActiva, type AclaracionPedida } from '../../src/director/proyectos.ts';
 import { archivoDelCandado, MIN_CANDADO_SESION, quienLoTiene, renovarCandado, soltarCandado, tomarCandado, type Candado } from '../../src/director/candado.ts';
 import { audioBorrable, borrarSiTranscrito, comandoTranscripcion, limpiarTranscrito, quitarSiVacia, txtDeAudio } from '../../src/director/transcripcion.ts';
@@ -303,8 +304,8 @@ if (args.includes('--aplicar')) {
   const plan: Plan = JSON.parse(readFileSync(rutaPlan, 'utf-8'));
   const { proyecto, repo } = await leerTodo(pedido, false);
   const equipo = proyecto.equipo.length ? proyecto.equipo.map((i) => i.id) : undefined;
-  // Con el idioma de la interfaz: lo que se le escribe a la persona va con sus rótulos (nmw6wwsy2tit)
-  const idioma = (await leerLocal(raiz)).idioma;
+  // Con el idioma de ese proyecto: lo que se le escribe a la persona va con sus rótulos (nmw6wwsy2tit; nmxcf7prftit)
+  const idioma = idiomaDelProyecto(await leerLocal(raiz), elegido);
   // Con lo archivado y lo que guardó el equipo: un id que ya se usó no vuelve (pr_ids_unicos)
   const { estado } = await leerTodo(pedido, false);
   // Una sola línea, siempre (nmwsg9dqbtit, pd_una_sola_linea): con la meta fijada, el plan del arranque pasa a la línea
@@ -382,7 +383,7 @@ if (args.includes('--aclarar') || args.includes('--comprobar')) {
   }
   const respuesta = plan.respuestas?.[a.nota];
   if (args.includes('--listo')) {
-    const errores = validarPlan(plan, proyecto.equipo.length ? proyecto.equipo.map((i) => i.id) : undefined, local.idioma);
+    const errores = validarPlan(plan, proyecto.equipo.length ? proyecto.equipo.map((i) => i.id) : undefined, idiomaDelProyecto(local, elegido));
     if (!respuesta || !respuesta.destino || errores.length) {
       if (!respuesta) console.error(`Clarification not closed: the answer to the note ${a.nota} is missing.`);
       else if (!respuesta.destino) console.error(`Clarification not closed: the answer to ${a.nota} does not say where it ended up (\`destino\`: the button to the mission).`);
@@ -478,7 +479,7 @@ if (args.includes('--urgente')) {
   }
   if (args.includes('--listo')) {
     const { plan, estado, proyecto } = await leerTodo(pedido, false);
-    const errores = validarPlan(plan, proyecto.equipo.length ? proyecto.equipo.map((i) => i.id) : undefined, local.idioma);
+    const errores = validarPlan(plan, proyecto.equipo.length ? proyecto.equipo.map((i) => i.id) : undefined, idiomaDelProyecto(local, elegido));
     const sinRespuesta = u.notas.filter((n) => !plan.respuestas?.[n]);
     const sinDestino = respuestasSinDestino(plan, conLoDicho(estado.notas.filter((n) => u.notas.includes(n.id))), u.pedida).filter((n) => u.notas.includes(n));
     const noCaben = tratamientosQueNoCaben(plan, estado.notas.filter((n) => u.notas.includes(n.id)), u.pedida);
@@ -602,7 +603,7 @@ if (args.includes('--listo')) {
     process.exit(1);
   }
   // Tras cruzar una puerta, su misión de limpieza está en el plan, primera (pd_rebase_memoria): --aplicar la pone sola
-  const limpiezaPendiente = limpiezaDelPlan(plan, archivo, estado, (await leerLocal(raiz)).idioma);
+  const limpiezaPendiente = limpiezaDelPlan(plan, archivo, estado, idiomaDelProyecto(await leerLocal(raiz), elegido));
   if (limpiezaPendiente) {
     console.error(`Review not closed: ${limpiezaPendiente.id.startsWith('t_limpieza_mes-') ? 'this is the first review of the month, and its audit-and-clean-up mission' : 'a gate was crossed and its clean-up mission'} (${limpiezaPendiente.id}) is not in the plan yet. Run --aplicar once (an empty patch, {}, is enough): it puts it first, with the count of notes.`);
     process.exit(1);
@@ -617,7 +618,7 @@ if (args.includes('--listo')) {
   // lo que el equipo ya guardó (una marca, una respuesta a una propuesta, una entrega): el servidor valida cada decisión
   // nueva con todo el estado contra este plan, y la rechazaría aunque la persona trabaje sola (pd_decision_guardada)
   // …ni un id que ya se usó en el archivo, que unirArchivo esconde (pr_ids_unicos)
-  const errores = [...validarPlan(completo, proyecto.equipo.length ? proyecto.equipo.map((i) => i.id) : undefined, (await leerLocal(raiz)).idioma), ...validarEstado(estado, completo), ...idsYaUsados(plan, archivo)];
+  const errores = [...validarPlan(completo, proyecto.equipo.length ? proyecto.equipo.map((i) => i.id) : undefined, idiomaDelProyecto(await leerLocal(raiz), elegido)), ...validarEstado(estado, completo), ...idsYaUsados(plan, archivo)];
   if (errores.length) {
     console.error('Review not closed: the plan has errors or leaves invalid what the team already saved (and the Studio would reject their next decisions). Fix them and close again:');
     for (const e of errores) console.error(`- ${e}`);
@@ -837,7 +838,7 @@ if (args.includes('--listo')) {
   // Regla dura: la persona puede hacer lo que su misión le pide (notas de voz del titular nmwmx31aotit y nmwmx82eztit, 19
   // de noviembre de 2026): cada rótulo que un paso manda a usar existe y se ve en el estado del que parte el paso, y el
   // paso va en palabras de todos los días, sin jerga interna
-  const interfaz = rotulosDeLaInterfaz((await leerLocal(raiz)).idioma);
+  const interfaz = rotulosDeLaInterfaz(idiomaDelProyecto(await leerLocal(raiz), elegido));
   const noEjecutables = plan.misiones
     .filter((m) => ['pendiente', 'en_curso', 'rehacer', 'bloqueada'].includes(estadoMision(m, completo, estado)))
     .flatMap((m) => {
@@ -933,14 +934,14 @@ if (args.includes('--listo')) {
   }
   // Todo lo que la persona lee, en el idioma de su interfaz: rótulos, palabras del método y cualquier pasaje en otro idioma,
   // en las respuestas, el mensaje, lo avanzado y cada misión abierta entera (reglas duras nmwcp5wdhtit y nmwdxm0oztit)
-  const otroIdioma = textosEnOtroIdioma(plan, desde, (await leerLocal(raiz)).idioma, lectorDeDocumentos(elegido, repo));
+  const otroIdioma = textosEnOtroIdioma(plan, desde, idiomaDelProyecto(await leerLocal(raiz), elegido), lectorDeDocumentos(elegido, repo));
   if (otroIdioma.length) {
     console.error('Review not closed: these texts the person reads are not wholly in the interface\'s language (a label, a method word or a passage in another language, also a quote). Write them in the interface\'s language (CLAUDE.md › «What the director writes for the person»):');
     for (const f of otroIdioma) console.error(`- ${f.donde}: ${f.problema}`);
     process.exit(1);
   }
   // …y los nombres de archivo que lee: el de un documento nuevo, o el que muestra un texto (regla dura nmx3iefp4tit)
-  const nombresAjenos = nombresEnOtroIdioma(plan, guardado, desde, (await leerLocal(raiz)).idioma, lectorDeDocumentos(elegido, repo), [elegido, proyecto.nombre, ...proyecto.equipo.map((i) => i.nombre)]);
+  const nombresAjenos = nombresEnOtroIdioma(plan, guardado, desde, idiomaDelProyecto(await leerLocal(raiz), elegido), lectorDeDocumentos(elegido, repo), [elegido, proyecto.nombre, ...proyecto.equipo.map((i) => i.nombre)]);
   if (nombresAjenos.length) {
     console.error('Review not closed: a file name the person reads is not in the language of the interface: the file of a new document, or one a text shows (docs/metodo/director/documents.md › «File names, in the language of the interface»):');
     for (const f of nombresAjenos) console.error(`- ${f.donde}: ${f.problema}`);
@@ -965,7 +966,7 @@ if (args.includes('--listo')) {
   }
   // La prueba antes de cerrar (pd_salud_a; nmw9gqf1ptit): el Studio abre sin pantalla con el plan que deja esta revisión;
   // si no carga, no cierra. Sin Edge ni Chrome, o con el Studio apagado, cierra con un aviso en su mensaje (nmw9lrvnrtit)
-  const carga = cierreConCarga(await probarCarga(), (await leerLocal(raiz)).idioma === 'es' ? 'es' : 'en');
+  const carga = cierreConCarga(await probarCarga(), idiomaDelProyecto(await leerLocal(raiz), elegido) === 'es' ? 'es' : 'en');
   if (!carga.cierra) {
     console.error(carga.texto);
     process.exit(1);
@@ -1260,6 +1261,8 @@ const pendientes = pendientesDelDirector(plan, estado);
 // Lo que llega después de empezar la revisión (mientras el director trabaja se puede comentar, grabar, preguntar y avanzar
 // en las misiones: elegir, encargar, entregar) no entra en ella: espera la siguiente
 const local = await leerLocal(raiz);
+// El idioma de este proyecto, el suyo o el general (nmxcf7prftit): también con --proyecto <id> de otro que no es el activo
+const idiomaAqui = idiomaDelProyecto(local, id);
 const corte = corteDeRevision(local, id) ?? new Date().toISOString();
 const notas = pendientes.notas.filter((n) => n.cuando <= corte);
 const despues = pendientes.notas.length - notas.length;
@@ -1296,7 +1299,7 @@ if (huellaAnterior)
     // sin el plan en el disco no hay nada que comparar
   }
 
-const errores = [...validarPlan(plan, personas, local.idioma), ...validarEstado(estado, plan), ...validarProyecto(proyecto)];
+const errores = [...validarPlan(plan, personas, idiomaAqui), ...validarEstado(estado, plan), ...validarProyecto(proyecto)];
 if (errores.length) {
   linea('\n## ⚠ The route or the state has errors: fix them before going on');
   for (const e of errores) linea(`- ${e}`);
@@ -1330,9 +1333,9 @@ if (!enMarcha || replanteada) for (const o of proyecto.objetivosAnteriores ?? []
 if (replanteada && tieneRuta(plan)) linea(`- THE GOAL CHANGED since the last review (the person edited it on ${proyecto.objetivo!.firmado.fecha.slice(0, 10)}): before anything else, rethink toward it the person's queued missions, your queue and the goal's checklist (${PROCEDIMIENTOS.ruta.archivo}): keep what is still on its way, edit or remove the rest, add what is missing, and say what changed in alDia.`);
 else if (proyecto.objetivo && enMarcha) linea('- The goal did not change since the last review: the queued missions keep their direction.');
 for (const h of proyecto.historialIA ?? []) linea(`- AI history: ${h.agente}${h.sesiones ? `, ${h.sesiones} sessions` : ''}${h.ultima ? `, the last one on ${h.ultima.slice(0, 10)}` : ''}${h.donde ? ` (in ${h.donde})` : ''}. Read it once in the diagnosis to find what is pending.`);
-linea(`- Team: ${proyecto.equipo.map((i) => `${i.nombre} (${[i.id, i.cargo, idiomaEnLaBandeja(local.idioma)].filter(Boolean).join(', ')})`).join('; ') || 'only the owner, not registered yet'}`);
+linea(`- Team: ${proyecto.equipo.map((i) => `${i.nombre} (${[i.id, i.cargo, idiomaEnLaBandeja(idiomaAqui)].filter(Boolean).join(', ')})`).join('; ') || 'only the owner, not registered yet'}`);
 // En qué idioma se le escribe: solo el de la interfaz (nmw6p6l8qtit; «tus idiomas» salió, nmwo4ffkwtit), con la regla
-linea(`  ${reglaDeIdiomaEnLaBandeja(local.idioma)}`);
+linea(`  ${reglaDeIdiomaEnLaBandeja(idiomaAqui)}`);
 
 // ── Lo que se le negó la vez anterior: para no reintentarlo igual ──
 const negado = negadoAntes(id);
@@ -1373,7 +1376,7 @@ try {
 
 // ── Lo corto que no se lee en el idioma de la interfaz (pd_nombres_dos_idiomas; nmwpswgnhtit, nmwptxjdntit): tras un
 // cambio de idioma, todo de una vez; y lo que la persona editó, su otro idioma. Mientras el idioma no cambia, nada ──
-if (local.idioma === 'es' || local.idioma === 'en') for (const l of lineasDeOtroIdioma(plan, proyecto.objetivo, local.idioma, proyecto.correcciones, proyecto)) linea(l.startsWith('## ') ? `\n${l}` : l);
+if (idiomaAqui === 'es' || idiomaAqui === 'en') for (const l of lineasDeOtroIdioma(plan, proyecto.objetivo, idiomaAqui, proyecto.correcciones, proyecto)) linea(l.startsWith('## ') ? `\n${l}` : l);
 
 // ── Lo vigente, el primer bloque del paquete (pd_lo_vigente; «El paquete de cada revisión», parte 10): las decisiones de
 // los documentos que siguen en firme, calculadas por el código. Lo reemplazado no entra: se busca por su id ──
@@ -1456,11 +1459,11 @@ if (etapa === 'conectar') {
 } else if (etapa === 'diagnostico' && proyecto.tipo === 'nuevo') {
   linea(`NEW PROJECT: TIME FOR THE APPROACH. Follow ${PROCEDIMIENTOS.planteamiento.archivo}: what you understood, the scope,`);
   linea(`the assumptions, the risks and the open questions in plan.diagnostico; 2 or 3 goals in plan.objetivos from their goal and`);
-  linea(`from when they consider it complete; ${rutas.docs}/director/${local.idioma === 'es' ? 'planteamiento' : 'approach'}.md with its parts and its «Para decidir»; and the mission to read it.`);
+  linea(`from when they consider it complete; ${rutas.docs}/director/${idiomaAqui === 'es' ? 'planteamiento' : 'approach'}.md with its parts and its «Para decidir»; and the mission to read it.`);
   if (repo) linea('There is a connected folder: look at it (diagnosticar.ts) in case something is already done, but the approach starts from what they told.');
 } else if (etapa === 'diagnostico') {
   linea(`TIME TO DIAGNOSE. Run \`node tools/director/diagnosticar.ts\`, read the repository in depth and follow ${PROCEDIMIENTOS.diagnostico.archivo}:`);
-  linea(`plan.diagnostico, 2 or 3 candidate goals in plan.objetivos, ${rutas.docs}/director/${local.idioma === 'es' ? 'diagnostico' : 'diagnosis'}.md with its parts`);
+  linea(`plan.diagnostico, 2 or 3 candidate goals in plan.objetivos, ${rutas.docs}/director/${idiomaAqui === 'es' ? 'diagnostico' : 'diagnosis'}.md with its parts`);
   linea('and its «Para decidir», the fronts with their paths, and the owner\'s mission to read it and set their goal.');
   linea(`With the X-ray's «La memoria del proyecto»: plan.diagnostico.memoria and, if it is behind, the proposal ${PROPUESTA_VERIFICAR_MEMORIA} at the end (diagnosis.md › «The project's memory»).`);
 } else if (etapa === 'objetivo') {

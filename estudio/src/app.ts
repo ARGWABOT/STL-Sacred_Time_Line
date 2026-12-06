@@ -565,7 +565,10 @@ function fijarIdioma(guardado: Idioma | null | undefined) {
   // Lo que se acaba de elegir con el selector manda sobre lo que traiga una carga que salió antes
   if (idiomaPorGuardar) return;
   const idioma = esIdioma(guardado) ? guardado : idiomaDelNavegador(navigator.language);
+  const antes = idiomaActual();
   ponerIdioma(idioma);
+  // Cada proyecto con su idioma (nmxcf7prftit): al activar otro, la interfaz pasa al suyo, y «Sonidos» a sus voces
+  if (d && idioma !== antes) sonidosAlCambiarIdioma();
   if (esIdioma(guardado) || idiomaGuardandose) return;
   idiomaGuardandose = true;
   // Si no se pudo guardar, se vuelve a tomar del navegador la próxima vez: no hay nada que decirle a la persona
@@ -601,7 +604,7 @@ function pintarSelectorIdioma() {
   pintarAvisoSinServidor();
 }
 
-/** Cambia el idioma de un toque: se ve enseguida y se guarda en este computador, para todos sus proyectos. */
+/** Cambia el idioma de un toque: se ve enseguida y se guarda en este computador, solo para el proyecto activo (nmxcf7prftit). */
 async function cambiarIdioma(idioma: Idioma) {
   if (idioma === idiomaActual()) return;
   idiomaPorGuardar = idioma;

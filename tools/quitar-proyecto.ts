@@ -8,11 +8,13 @@
 // interfaz de este computador.
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { idiomaDelProyecto } from '../src/director/idioma.ts';
 import { leerLocal, queSeBorra, quitarProyecto, type LoQueSeBorra } from '../src/director/proyectos.ts';
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
 const local = await leerLocal(raiz);
-const en = local.idioma === 'en';
+// El de la interfaz de ahora: el del proyecto activo, o el general (nmxcf7prftit)
+const en = idiomaDelProyecto(local) === 'en';
 const id = process.argv[2];
 const confirmo = process.argv.includes('--confirmo');
 if (!id || id.startsWith('--')) {

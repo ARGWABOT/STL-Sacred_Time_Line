@@ -26,7 +26,7 @@ import { estadoAsistenteDe, type EstadoAsistente } from './asistente.ts';
 import { avisoNormal, conConsulta, consultarVersion, tocaConsultar, type AvisoGuardado } from './avisoVersion.ts';
 import { esPlanDeClaude, type PlanDeClaude } from './consumoDelPlan.ts';
 import { mensajeDeCuenta, sesionAprobada, type SesionAprobada } from './cuentaGit.ts';
-import { esIdioma, type Idioma } from './idioma.ts';
+import { esIdioma, idiomasNormales, type Idioma } from './idioma.ts';
 import { textoDelMensaje } from './mensaje.ts';
 
 /** El prefijo de las rutas virtuales de los proyectos dentro del Estudio. */
@@ -189,8 +189,16 @@ export interface Local {
   planDeClaude?: PlanDeClaude;
   /** El asistente de instalación: dónde va y lo que ya se eligió, para volver ahí si se cierra a mitad (asistente.ts; pd_valores_instalar). */
   asistente?: EstadoAsistente;
-  /** El idioma de la interfaz en este computador, para todos los proyectos (pd_idiomas). Sin él, el del navegador, y se guarda. */
+  /**
+   * El idioma general de la interfaz en este computador (pd_idiomas): el de cada proyecto que no eligió el suyo. Sin él, el
+   * del navegador, y se guarda.
+   */
   idioma?: Idioma;
+  /**
+   * El idioma de cada proyecto, por su id (nmxcf7prftit): ES · EN cambia solo el del activo, y al cambiar de proyecto la
+   * interfaz pasa al suyo. Lo resuelve idioma.ts › idiomaDelProyecto.
+   */
+  idiomas?: Record<string, Idioma>;
   /**
    * Si este Studio es la copia de quien lo desarrolla (pd_medicion_solo_desarrollo; t_decide_marca_desarrollo): una sola
    * marca, en este computador y fuera de git, que enciende lo que solo vale ahí: la medición del núcleo, la firma de
@@ -521,7 +529,7 @@ export function revisionesDeOtros(l: Pick<Local, 'revisiones'>, activo: string |
  * 14 de noviembre la dirección privada del respaldo de la memoria del Studio (pd_respaldo_direccion, nmwpwz8qdtit): ninguna
  * ruta la quitó (la bitácora no lo dice), y cada cambio guardaba solo las claves que conocía quien lo hacía.
  */
-const CLAVES_DE_LOCAL = new Set(['activo', 'repositorios', 'revisiones', 'aclaracion', 'urgencia', 'vigilia', 'agente', 'permisos', 'esfuerzoMaximo', 'todoConElModelo', 'ayudasVistas', 'avisoVersion', 'ajustesPropios', 'ajustesConservados', 'ajustesVistos', 'modoPermisos', 'planDeClaude', 'asistente', 'idioma', 'copiaDeDesarrollo', 'cuentasGit', 'respaldoDe', 'respaldoDelStudio', 'respaldoPublico', 'huellas', 'retoma']);
+const CLAVES_DE_LOCAL = new Set(['activo', 'repositorios', 'revisiones', 'aclaracion', 'urgencia', 'vigilia', 'agente', 'permisos', 'esfuerzoMaximo', 'todoConElModelo', 'ayudasVistas', 'avisoVersion', 'ajustesPropios', 'ajustesConservados', 'ajustesVistos', 'modoPermisos', 'planDeClaude', 'asistente', 'idioma', 'idiomas', 'copiaDeDesarrollo', 'cuentasGit', 'respaldoDe', 'respaldoDelStudio', 'respaldoPublico', 'huellas', 'retoma']);
 /** Las que ya no se usan y se van al guardar (la nota la pone guardarLocal; `revision`, la de antes de `revisiones`). */
 const CLAVES_RETIRADAS = new Set(['nota', 'revision', 'seguidas']);
 /** Lo que el archivo trae y este código no conoce: se guarda igual. Pura. */
@@ -550,6 +558,7 @@ const normal = (x: any): Local => ({
   ...(esPlanDeClaude(x?.planDeClaude) ? { planDeClaude: x.planDeClaude } : {}),
   ...((a) => (a ? { asistente: a } : {}))(estadoAsistenteDe(x?.asistente)),
   ...(esIdioma(x?.idioma) ? { idioma: x.idioma } : {}),
+  ...((i) => (Object.keys(i).length ? { idiomas: i } : {}))(idiomasNormales(x?.idiomas)),
   ...(x?.copiaDeDesarrollo === true ? { copiaDeDesarrollo: true } : {}),
   ...((c) => (Object.keys(c).length ? { cuentasGit: c } : {}))(Object.fromEntries(Object.entries(x?.cuentasGit && typeof x.cuentasGit === 'object' ? x.cuentasGit : {}).filter(([, v]) => typeof v === 'string' && v)) as Record<string, string>),
   ...(typeof x?.respaldoDe === 'string' ? { respaldoDe: x.respaldoDe } : {}),
@@ -907,9 +916,12 @@ export async function guardarAsistente(raiz: string, estado: EstadoAsistente): P
   await cambiarLocal(raiz, (l) => ({ ...l, asistente: estado }));
 }
 
-/** El idioma de la interfaz en este computador (Local › idioma). */
-export async function guardarIdioma(raiz: string, idioma: Idioma): Promise<void> {
-  await cambiarLocal(raiz, (l) => ({ ...l, idioma }));
+/**
+ * El idioma de la interfaz en este computador. Con `proyecto`, solo el de ese proyecto (Local › idiomas; nmxcf7prftit), y
+ * también el general si aún no había ninguno, para que los demás no tomen el del navegador; sin él, el general (Local › idioma).
+ */
+export async function guardarIdioma(raiz: string, idioma: Idioma, proyecto?: string | null): Promise<void> {
+  await cambiarLocal(raiz, (l) => (proyecto ? { ...l, idioma: l.idioma ?? idioma, idiomas: { ...(l.idiomas ?? {}), [proyecto]: idioma } } : { ...l, idioma }));
 }
 
 /**
@@ -1064,7 +1076,8 @@ export function localSinElProyecto(l: Local, id: string, studio: string | null):
   const { [id]: _c, ...cuentas } = l.cuentasGit ?? {};
   const { [id]: _h, ...huellas } = l.huellas ?? {};
   const { [id]: _rv, ...revisiones } = l.revisiones ?? {};
-  const { cuentasGit: _cs, huellas: _hs, revisiones: _rvs, retoma, aclaracion, urgencia, permisos, respaldoPublico, ...resto } = l;
+  const { [id]: _i, ...idiomas } = l.idiomas ?? {};
+  const { cuentasGit: _cs, huellas: _hs, revisiones: _rvs, idiomas: _is, retoma, aclaracion, urgencia, permisos, respaldoPublico, ...resto } = l;
   const publicos = (respaldoPublico ?? []).filter((x) => x !== id);
   const autorizados = (permisos?.autorizados ?? []).filter((a) => !(a.alcance === 'proyecto' && a.proyecto === id));
   const skills = (permisos?.skills ?? []).filter((s) => s.proyecto !== id);
@@ -1078,6 +1091,7 @@ export function localSinElProyecto(l: Local, id: string, studio: string | null):
     ...(Object.keys(cuentas).length ? { cuentasGit: cuentas } : {}),
     ...(Object.keys(huellas).length ? { huellas } : {}),
     ...(Object.keys(revisiones).length ? { revisiones } : {}),
+    ...(Object.keys(idiomas).length ? { idiomas } : {}),
     ...(retoma && retoma.proyecto !== id ? { retoma } : {}),
     ...(aclaracion && aclaracion.proyecto !== id ? { aclaracion } : {}),
     ...(urgencia && urgencia.proyecto !== id ? { urgencia } : {}),

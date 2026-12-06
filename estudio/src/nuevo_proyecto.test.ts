@@ -178,7 +178,7 @@ describe('la comprobación de lo contado antes de entregar (pd_campo_libre; nmwk
     expect(vista).toContain("p.contextoPorTraducir && p.contexto ? `<small class=\"pista-campo por-traducir\">${tx('proyecto.seTraducira')}</small>`");
     const api = readFileSync(new URL('../servidor/api.ts', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
     expect(api).toContain("const contextoPorTraducir = !!contexto && !contextoOriginal && cuerpo.porTraducir === true;");
-    expect(api).toContain("comprobarCuenta(texto, (await leerLocal(raiz)).idioma ?? 'es')");
+    expect(api).toContain("comprobarCuenta(texto, idiomaDelProyecto(await leerLocal(raiz)) ?? 'es')");
     const proyectos = readFileSync(new URL('../../src/director/proyectos.ts', import.meta.url), 'utf8');
     expect(proyectos).toContain('{ contextoOriginal: datos.contextoOriginal }');
     const bandeja = readFileSync(new URL('../../tools/director/bandeja.ts', import.meta.url), 'utf8');

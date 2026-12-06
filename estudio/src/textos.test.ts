@@ -143,9 +143,11 @@ describe('qué idioma se usa', () => {
     expect(app).toContain('idiomaDelNavegador(navigator.language)');
     const api = readFileSync(new URL('../servidor/api.ts', import.meta.url), 'utf8');
     expect(api).toContain("if (ruta === '/idioma' && req.method === 'POST') {");
-    expect(api).toContain('idioma: (await leerLocal(raiz)).idioma ?? null,');
+    // El de ese proyecto, el suyo o el general (nmxcf7prftit)
+    expect(api).toContain('idioma: idiomaDelProyecto(await leerLocal(raiz), id) ?? null,');
     const proyectos = readFileSync(new URL('../../src/director/proyectos.ts', import.meta.url), 'utf8');
     expect(proyectos).toContain('...(esIdioma(x?.idioma) ? { idioma: x.idioma } : {}),');
+    expect(proyectos).toContain('...((i) => (Object.keys(i).length ? { idiomas: i } : {}))(idiomasNormales(x?.idiomas)),');
     // Sin tocar el idioma de la voz: sale de cada documento (src/director/voz.ts)
     expect(readFileSync(new URL('./textos.ts', import.meta.url), 'utf8')).not.toContain('documentElement');
   });
@@ -164,6 +166,18 @@ describe('el selector ES y EN (t_decide_selector_cuando)', () => {
     expect(pagina).toMatch(/<div class="fila-identidad">[^]*?<div class="selector-idioma" id="selector-idioma"/);
     const app = readFileSync(new URL('./app.ts', import.meta.url), 'utf8');
     expect(app).toContain("fetch('/__estudio/director/idioma', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idioma }) }).then((r) => r.ok)");
+  });
+
+  it('cambia solo el idioma del proyecto activo, y al activar otro la interfaz pasa al suyo (nmxcf7prftit)', () => {
+    const api = readFileSync(new URL('../servidor/api.ts', import.meta.url), 'utf8');
+    const ruta = api.slice(api.indexOf("if (ruta === '/idioma' && req.method === 'POST') {"), api.indexOf("if (ruta === '/idioma' && req.method === 'POST') {") + 1200);
+    expect(ruta).toContain('await guardarIdioma(raiz, idioma, activoAhora);');
+    const activar = api.slice(api.indexOf("if (ruta === '/activo' && req.method === 'POST') {"), api.indexOf("if (ruta === '/activo' && req.method === 'POST') {") + 2000);
+    expect(activar).toContain('const idioma = idiomaDelProyecto(await leerLocal(raiz), id) ?? null;');
+    expect(activar).toContain('return responder(res, 200, { id, cuentaGh, idioma });');
+    // La página: al cargar el proyecto nuevo, fija su idioma y, si cambió, las voces de «Sonidos»
+    const app = readFileSync(new URL('./app.ts', import.meta.url), 'utf8');
+    expect(app).toContain('if (d && idioma !== antes) sonidosAlCambiarIdioma();');
   });
 });
 
@@ -1096,7 +1110,8 @@ describe('lo que explica el servidor, en el idioma de la interfaz (pd_idiomas)',
     for (const frase of ['Esa petición no viene del Studio', 'Marca al menos un permiso', 'Ese paso ya no está en la misión', 'El director está revisando: espera', 'Ese idioma no está', 'Escribe una ruta completa', 'Solo el titular puede', 'Ese correo ya está en el equipo', 'El nombre del proyecto', 'Elige un modelo de la lista'])
       expect(api, frase).not.toContain(frase);
     // El servidor pone el idioma al empezar cada petición y al guardar el que eligió la persona
-    expect(api).toContain("ponerIdioma((await leerLocal(raiz)).idioma ?? 'es');");
+    // El del proyecto activo, el suyo o el general (nmxcf7prftit)
+    expect(api).toContain("ponerIdioma(idiomaDelProyecto(await leerLocal(raiz)) ?? 'es');");
     expect(api.slice(api.indexOf("if (ruta === '/idioma' && req.method === 'POST') {"), api.indexOf("if (ruta === '/idioma' && req.method === 'POST') {") + 700)).toContain('ponerIdioma(idioma);');
     // El log sigue en español: lo que va a anotar(...) no pasa por t
     expect(api).not.toMatch(/anotar\([^\n]*\bt\('servidor/);
