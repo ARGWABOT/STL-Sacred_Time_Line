@@ -772,6 +772,24 @@ describe('la niebla de lectura (notas de voz del titular, 24 de octubre de 2026)
     expect(guia).toContain("document.addEventListener('mousedown', conBotonCentral);");
   });
 
+  it('el botón central narra o detiene desde cualquier parte, fuera de la niebla y fuera de la tarjeta (nmxc5s3v4tit)', () => {
+    const guia = leer('guiaLectura.ts');
+    const central = guia.match(/function conBotonCentral\(e: MouseEvent\) \{[\s\S]*?\n\}/)?.[0] ?? '';
+    // La ventana sale de lo activo, nunca del cursor: ni de su bloque, ni de su ventana, ni de su diálogo
+    expect(central).toContain('const caja = e.button === 1 && activa() ? ventanaActiva() : null;');
+    expect(central).not.toContain('caja.contains(');
+    expect(central).not.toMatch(/target as HTMLElement\)\.closest\((VENTANAS|'dialog|'\.gl-bloque|'\.mision-c|'\.lector)/);
+    // Del cursor solo mira lo que es suyo: un campo de texto y un enlace ya destapado
+    const usos = central.match(/\(e\.target as HTMLElement\)\.closest\('[^']*'\)/g) ?? [];
+    expect(usos).toEqual(["(e.target as HTMLElement).closest('textarea, select, input, [contenteditable]')", "(e.target as HTMLElement).closest('a[href]')"]);
+    // Escucha en todo el documento, no en la tarjeta ni en la niebla
+    expect(guia).toContain("document.addEventListener('mousedown', conBotonCentral);");
+    // Con niebla por destapar narra, y caminando detiene: no depende de dónde se oprimió
+    expect(queHaceCentral({ avanza: false, porDestapar: true, entendido: false })).toBe('avanzar');
+    expect(queHaceCentral({ avanza: true, porDestapar: true, entendido: false })).toBe('detener');
+    expect(centralDeLaNiebla({ hace: 'nada', quedaNiebla: true })).toBe('avanzar');
+  });
+
   it('mientras quede niebla, el botón central es solo de la niebla y la narración: el botón oculto del paso no se oprime ni se abre su enlace (nmw5ekmcmtit)', () => {
     // La mirada en un bloque ya destapado, con otro por destapar: destapa, no deja pasar a lo que sigue
     expect(centralDeLaNiebla({ hace: 'nada', quedaNiebla: true })).toBe('avanzar');

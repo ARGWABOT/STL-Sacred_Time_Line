@@ -13,6 +13,7 @@
  * Y si no queda nada que oprimir donde se está, hace lo de la carita del director: lleva a tu misión de ahora (nota de voz
  * del titular nmvzo1jxhtit, 2 de noviembre de 2026).
  */
+import { dialogoDeArriba } from './encima';
 
 /**
  * En «¿Dónde quedamos?», la primera línea sin marcar de la pestaña abierta (pedido pd_central_pestana; notas de voz del
@@ -48,17 +49,27 @@ export const IR_SIN_DESTAPAR = [
 /** Lo que nunca oprime, aunque lo marquen: pedir una revisión, lo que borra o cuesta, cruzar una puerta, lo apagado y lo que la niebla tapa o aún no destapó. */
 export const NUNCA = `[data-revision], [data-pedir], [data-sin-ultracode], [data-cruzar], .peligro, :disabled, [aria-disabled="true"], [hidden], ${TAPADO}, ${IR_SIN_DESTAPAR}`;
 
-/** Las ventanas de lectura, donde la niebla destapa lo que se lee (guiaLectura.ts › VENTANAS). */
-const VENTANAS_DE_LECTURA = 'dialog.donde-quedamos[open], html.enfoque .docs > .lector, html.enfoque-mision .mision-c.sigue.mia';
+/** Las ventanas de lectura de la página, fuera de todo diálogo (guiaLectura.ts › VENTANAS, sin «¿Dónde quedamos?»). */
+const LECTURA_EN_LA_PAGINA = 'html.enfoque .docs > .lector, html.enfoque-mision .mision-c.sigue.mia';
+/** «¿Dónde quedamos?», la ventana de lectura que es un diálogo. */
+const DQ_DE_LECTURA = 'dialog.donde-quedamos';
 /**
- * La ventana de lectura cuya niebla mira el botón central: la que lo recibe o, fuera de todo diálogo, la que haya en la
- * página. Dentro de un diálogo que no es de lectura (la celebración al cerrar la revisión, con su «Ver dónde quedamos →»),
- * ninguna: la niebla de la tarjeta que queda detrás no le quita el botón central (nota de voz del titular nmwva6yzotit,
- * 24 de noviembre de 2026: ese botón no respondía al clic central). Pura.
+ * La ventana de lectura cuya niebla mira el botón central: la de lo que está activo, nunca la de donde está el cursor
+ * (regla del titular nmxc5s3v4tit, 6 de diciembre de 2026: el botón central cumple su función desde cualquier parte de la
+ * página, también sobre el margen, la cabecera bajo el velo o fuera de la tarjeta). Con un diálogo modal arriba, la suya
+ * si es de lectura («¿Dónde quedamos?»); si no lo es (la celebración al cerrar la revisión, con su «Ver dónde quedamos →»),
+ * ninguna: la niebla de la tarjeta que queda detrás no le quita el botón central (nmwva6yzotit). Sin diálogo, la de la
+ * página. Pura.
  */
-export function lecturaDelCentral<T>(s: { propia: T | null; enDialogo: boolean; deLaPagina: T | null }): T | null {
-  return s.propia ?? (s.enDialogo ? null : s.deLaPagina);
+export function lecturaDelCentral<T>(s: { arriba: T | null; arribaEsLectura: boolean; deLaPagina: T | null }): T | null {
+  return s.arriba ? (s.arribaEsLectura ? s.arriba : null) : s.deLaPagina;
 }
+
+/**
+ * La ventana activa del botón central, de lo que está abierto y no del cursor (nmxc5s3v4tit): el diálogo modal de arriba
+ * (encima.ts › dialogoDeArriba), si hay uno; si no, la página con lo que tenga enfocado.
+ */
+const dialogoActivo = (): HTMLElement | null => dialogoDeArriba();
 
 /** El aviso a la niebla de lectura: que encienda la narración (guiaLectura.ts lo escucha). */
 export const NARRAR_NIEBLA = 'stl-narrar-niebla';
@@ -205,16 +216,12 @@ const RAIZ: Record<Exclude<Ventana, 'dialogo'>, string> = {
   pagina: '#vista',
 };
 
-/** El botón de lo que sigue donde se oprimió el botón central, o null. */
-function botonSiguiente(t: HTMLElement): HTMLElement | null {
-  const dlg = t.closest<HTMLElement>('dialog[open]');
+/** El botón de lo que sigue en la ventana activa (no donde está el cursor: nmxc5s3v4tit), o null. */
+function botonSiguiente(): HTMLElement | null {
+  const dlg = dialogoActivo();
   const html = document.documentElement;
-  let modalAbierto = false;
-  try {
-    modalAbierto = !!document.querySelector('dialog:modal');
-  } catch {
-    modalAbierto = !!document.querySelector('dialog[open]');
-  }
+  // La ventana sale del diálogo de arriba: sin él, ningún modal tapa la página
+  const modalAbierto = false;
   const enfoque = html.classList.contains('enfoque-mision') ? 'mision' : html.classList.contains('enfoque') ? 'documento' : '';
   // La lectura en marcha de un documento abierto: su idea de ahora (con «Entendido» o decisión) a la vista en la página
   const lectorAbierto = !!document.querySelector('.docs > .lector .trozo.actual');
@@ -286,8 +293,10 @@ function conBotonCentral(e: MouseEvent) {
   if (e.defaultPrevented) return;
   const t = e.target as HTMLElement;
   if (t.closest('textarea, select, input, [contenteditable]')) return;
-  // Con algo tapado por la niebla donde se oprime, el botón central es de la narración (también sobre un enlace tapado)
-  const lectura = lecturaDelCentral({ propia: t.closest<HTMLElement>(VENTANAS_DE_LECTURA), enDialogo: !!t.closest('dialog[open]'), deLaPagina: document.querySelector<HTMLElement>(VENTANAS_DE_LECTURA) });
+  // Con algo tapado por la niebla en la ventana activa, el botón central es de la narración, esté donde esté el cursor
+  // (nmxc5s3v4tit; también sobre un enlace tapado)
+  const arriba = dialogoActivo();
+  const lectura = lecturaDelCentral({ arriba, arribaEsLectura: !!arriba?.matches(DQ_DE_LECTURA), deLaPagina: document.querySelector<HTMLElement>(LECTURA_EN_LA_PAGINA) });
   const nieblaPuesta = document.documentElement.classList.contains('niebla-lectura');
   const sobreTapado = !!t.closest(TAPADO) || !!t.closest(IR_SIN_DESTAPAR);
   const tapados = lectura ? lectura.querySelectorAll(TAPADO).length : 0;
@@ -305,7 +314,7 @@ function conBotonCentral(e: MouseEvent) {
     return;
   }
   if (t.closest('a[href]')) return;
-  const b = botonSiguiente(t);
+  const b = botonSiguiente();
   if (!b) return;
   // Sin el desplazamiento automático del navegador, que se abre con ese botón
   e.preventDefault();

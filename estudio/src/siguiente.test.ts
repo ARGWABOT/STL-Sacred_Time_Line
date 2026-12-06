@@ -80,7 +80,7 @@ describe('el botón central del ratón, como el «Enter» del Studio (notas de v
 
   it('en «Hoy», esté donde esté el cursor, abre tu misión de ahora en modo enfoque, antes que lo marcado en la página (pd_central_hoy, notas nmvveszr9tit y nmvvk48q0tit)', () => {
     const siguiente = leer('siguiente.ts');
-    const boton = siguiente.match(/function botonSiguiente\(t: HTMLElement\): HTMLElement \| null \{[\s\S]*?\n\}/)?.[0] ?? '';
+    const boton = siguiente.match(/function botonSiguiente\(\): HTMLElement \| null \{[\s\S]*?\n\}/)?.[0] ?? '';
     // En la página, el botón «Modo enfoque» marcado va primero, sin mirar lo que hay bajo el cursor ni si está a la vista
     expect(ENFOCAR_EN_HOY).toBe('[data-central-enfoque]:not([hidden])');
     expect(boton.indexOf("if (ventana === 'pagina') {")).toBeGreaterThan(-1);
@@ -170,7 +170,7 @@ describe('el botón central del ratón, como el «Enter» del Studio (notas de v
     const dialogo = director.match(/function htmlDondeQuedamos\(\) \{[\s\S]*?\n\}/)?.[0] ?? '';
     expect(dialogo).toContain('<div class="botones"><button type="button" data-cerrar>');
     expect(CERRAR_DQ).toBe('.botones [data-cerrar]');
-    const boton = leer('siguiente.ts').match(/function botonSiguiente\(t: HTMLElement\): HTMLElement \| null \{[\s\S]*?\n\}/)?.[0] ?? '';
+    const boton = leer('siguiente.ts').match(/function botonSiguiente\(\): HTMLElement \| null \{[\s\S]*?\n\}/)?.[0] ?? '';
     expect(boton.indexOf('if (i >= 0) return conDecision(botones[i]);')).toBeLessThan(boton.indexOf('cerrarDqSigue('));
     expect(boton.indexOf('cerrarDqSigue(')).toBeLessThan(boton.indexOf('return caraLista();\n}'));
   });
@@ -191,7 +191,7 @@ describe('el botón central del ratón, como el «Enter» del Studio (notas de v
     expect(leTocaALaCara('pagina', { visible: true, nunca: true })).toBe(false);
     // Es el orden del código: la niebla ya miró antes (no llega aquí), lo marcado va primero, la carita al final; y oprime la carita de verdad
     const siguiente = leer('siguiente.ts');
-    const boton = siguiente.match(/function botonSiguiente\(t: HTMLElement\): HTMLElement \| null \{[\s\S]*?\n\}/)?.[0] ?? '';
+    const boton = siguiente.match(/function botonSiguiente\(\): HTMLElement \| null \{[\s\S]*?\n\}/)?.[0] ?? '';
     expect(boton.indexOf('if (!ventana) return null;')).toBeLessThan(boton.indexOf('if (i >= 0) return conDecision(botones[i]);'));
     expect(boton.indexOf('if (i >= 0) return conDecision(botones[i]);')).toBeLessThan(boton.lastIndexOf('return caraLista();'));
     expect(CARA_DEL_DIRECTOR).toBe('#director-flotante .df-cara');
@@ -212,7 +212,7 @@ describe('el botón central del ratón, como el «Enter» del Studio (notas de v
     expect(caraPrimero('dialogo', 'proyecto')).toBe(false);
     expect(caraPrimero(null, 'proyecto')).toBe(false);
     // En el código: se mira antes que los botones de la página, y la página dice su sección
-    const boton = leer('siguiente.ts').match(/function botonSiguiente\(t: HTMLElement\): HTMLElement \| null \{[\s\S]*?\n\}/)?.[0] ?? '';
+    const boton = leer('siguiente.ts').match(/function botonSiguiente\(\): HTMLElement \| null \{[\s\S]*?\n\}/)?.[0] ?? '';
     expect(boton.indexOf("if (caraPrimero(ventana, document.getElementById('vista')?.dataset.seccionActual)) return caraLista();")).toBeGreaterThan(-1);
     expect(boton.indexOf('caraPrimero(')).toBeLessThan(boton.indexOf('for (const que of PRIMERO_EN_HOY)'));
     expect(leer('app.ts')).toContain('v.dataset.seccionActual = vista;');
@@ -261,22 +261,22 @@ describe('el botón central del ratón, como el «Enter» del Studio (notas de v
 // Al cerrar una revisión, la celebración lleva «Ver dónde quedamos →» (data-cerrar data-siguiente); con la niebla puesta,
 // la de la tarjeta de la misión que quedaba detrás le quitaba el botón central y narraba en vez de oprimirlo (nmwva6yzotit)
 describe('dentro de un diálogo, la niebla de lo que queda detrás no le quita el botón central (nmwva6yzotit)', () => {
-  it('la ventana de lectura es la propia; dentro de otro diálogo, ninguna; fuera de todo diálogo, la de la página', () => {
+  it('la ventana de lectura es la del diálogo de arriba si es de lectura; con otro diálogo arriba, ninguna; sin diálogo, la de la página', () => {
     const tarjeta = { id: 'tarjeta' };
     const dq = { id: 'dq' };
+    const celebracion = { id: 'celebracion' };
     // En la celebración (un diálogo que no es de lectura), con la tarjeta enfocada y nublada detrás: ninguna
-    expect(lecturaDelCentral({ propia: null, enDialogo: true, deLaPagina: tarjeta })).toBeNull();
+    expect(lecturaDelCentral({ arriba: celebracion, arribaEsLectura: false, deLaPagina: tarjeta })).toBeNull();
     // Así no narra: oprime el botón marcado del diálogo
     expect(centralSinNiebla({ nieblaPuesta: true, tapadosEnVentana: 0, sobreTapado: false, hayBoton: false, decisionPendiente: false })).toBe('nada');
-    // En «¿Dónde quedamos?», que sí es de lectura, la suya; en la página, la de la página, como antes
-    expect(lecturaDelCentral({ propia: dq, enDialogo: true, deLaPagina: dq })).toBe(dq);
-    expect(lecturaDelCentral({ propia: null, enDialogo: false, deLaPagina: tarjeta })).toBe(tarjeta);
-    expect(lecturaDelCentral({ propia: tarjeta, enDialogo: false, deLaPagina: tarjeta })).toBe(tarjeta);
+    // En «¿Dónde quedamos?», que sí es de lectura, la suya; sin diálogo, la de la página, como antes
+    expect(lecturaDelCentral({ arriba: dq, arribaEsLectura: true, deLaPagina: tarjeta })).toBe(dq);
+    expect(lecturaDelCentral({ arriba: null, arribaEsLectura: false, deLaPagina: tarjeta })).toBe(tarjeta);
   });
 
   it('el código lo aplica, y la celebración marca «Ver dónde quedamos →» como lo que sigue, sin nada que lo prohíba', () => {
     const central = leer('siguiente.ts').match(/function conBotonCentral\(e: MouseEvent\) \{[\s\S]*?\n\}/)?.[0] ?? '';
-    expect(central).toContain("const lectura = lecturaDelCentral({ propia: t.closest<HTMLElement>(VENTANAS_DE_LECTURA), enDialogo: !!t.closest('dialog[open]'), deLaPagina: document.querySelector<HTMLElement>(VENTANAS_DE_LECTURA) });");
+    expect(central).toContain('const lectura = lecturaDelCentral({ arriba, arribaEsLectura: !!arriba?.matches(DQ_DE_LECTURA), deLaPagina: document.querySelector<HTMLElement>(LECTURA_EN_LA_PAGINA) });');
     const app = leer('app.ts');
     const celebrar = app.slice(app.indexOf('async function celebrarSiToca'), app.indexOf('/** Las misiones que se están entregando solas'));
     const boton = celebrar.match(/<button type="button" class="primario" data-cerrar data-siguiente autofocus[^>]*>/)?.[0] ?? '';
@@ -285,6 +285,51 @@ describe('dentro de un diálogo, la niebla de lo que queda detrás no le quita e
     // Oprimido, cierra la celebración, y lo que la abrió sigue con «¿Dónde quedamos?»
     expect(celebrar).toContain('else if (b?.dataset.cerrar !== undefined) void terminar();');
     expect(app).toContain("for (const x of abrir) await (x === 'celebracion' ? celebrarSiToca(abrir.includes('dondeQuedamos')) : mostrarDondeQuedamos());");
+  });
+});
+
+// El botón central cumple su función desde cualquier parte de la página (nota de voz del titular nmxc5s3v4tit): con la
+// niebla, narra o detiene; sin ella, oprime lo que sigue en la ventana activa, aunque el cursor esté en el margen, sobre la
+// cabecera bajo el velo, sobre el fondo de un diálogo o fuera de la tarjeta
+describe('el botón central, desde cualquier parte (nmxc5s3v4tit)', () => {
+  const tarjeta = { id: 'tarjeta' };
+  const dq = { id: 'dq' };
+
+  it('con el cursor fuera de la niebla y fuera de la tarjeta, la ventana de lectura es la de lo activo', () => {
+    // Sin diálogo, la tarjeta enfocada de la página: el cursor en el margen o bajo el velo no la cambia
+    expect(lecturaDelCentral({ arriba: null, arribaEsLectura: false, deLaPagina: tarjeta })).toBe(tarjeta);
+    // «¿Dónde quedamos?» arriba: la suya, también con el cursor sobre su fondo, fuera de su caja
+    expect(lecturaDelCentral({ arriba: dq, arribaEsLectura: true, deLaPagina: null })).toBe(dq);
+    // Con niebla por destapar en esa ventana, narra, aunque el cursor no esté sobre nada tapado
+    expect(centralSinNiebla({ nieblaPuesta: true, tapadosEnVentana: 3, sobreTapado: false, hayBoton: false })).toBe('narrar');
+    // Sin niebla, en la tarjeta enfocada, la ventana es la misión, nunca «ninguna» por estar fuera de ella
+    expect(ventanaDelCentral({ enDialogo: false, modalAbierto: false, enfoque: 'mision' })).toBe('mision');
+    // Con una decisión pendiente, sigue frenado, esté donde esté el cursor
+    expect(centralSinNiebla({ nieblaPuesta: true, tapadosEnVentana: 3, sobreTapado: false, hayBoton: false, decisionPendiente: true })).toBe('nada');
+    expect(centralConDecision({ decisionPendiente: true, esIrDelPaso: false })).toBe(false);
+  });
+
+  it('el código no saca la ventana del cursor: ni de su diálogo ni de su ventana de lectura', () => {
+    const sig = leer('siguiente.ts');
+    const central = sig.match(/function conBotonCentral\(e: MouseEvent\) \{[\s\S]*?\n\}/)?.[0] ?? '';
+    const boton = sig.match(/function botonSiguiente\(\): HTMLElement \| null \{[\s\S]*?\n\}/)?.[0] ?? '';
+    expect(boton).not.toBe('');
+    for (const cuerpo of [central, boton]) {
+      expect(cuerpo).not.toContain("t.closest('dialog[open]')");
+      expect(cuerpo).not.toContain("t.closest<HTMLElement>('dialog[open]')");
+      expect(cuerpo).not.toMatch(/t\.closest<HTMLElement>\((VENTANAS|LECTURA)/);
+    }
+    // La ventana sale del diálogo modal de arriba (encima.ts), o de la página sin él
+    expect(boton).toContain('const dlg = dialogoActivo();');
+    expect(central).toContain('const arriba = dialogoActivo();');
+    expect(central).toContain('const b = botonSiguiente();');
+    expect(sig).toContain("import { dialogoDeArriba } from './encima';");
+    expect(leer('encima.ts')).toContain("modalDeArriba(null, document.querySelectorAll('dialog'), abiertos)");
+    // Los campos de texto conservan su propio clic central, y un enlace ya destapado sigue siendo del navegador
+    expect(central).toContain("if (t.closest('textarea, select, input, [contenteditable]')) return;");
+    expect(central).toContain("if (t.closest('a[href]')) return;");
+    // Un botón que la niebla tapa nunca se oprime
+    expect(NUNCA).toContain('.gl-tapado');
   });
 });
 

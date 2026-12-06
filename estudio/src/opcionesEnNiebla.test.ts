@@ -226,7 +226,7 @@ describe('con la niebla puesta, el botón central nunca oprime el «ir» de un p
     const central = siguiente.slice(siguiente.indexOf('function conBotonCentral(e: MouseEvent)'));
     expect(central.indexOf('document.dispatchEvent(new CustomEvent(NARRAR_NIEBLA));')).toBeGreaterThan(0);
     expect(central.indexOf('document.dispatchEvent(new CustomEvent(NARRAR_NIEBLA));')).toBeLessThan(central.indexOf("if (t.closest('a[href]')) return;"));
-    expect(central.indexOf("if (t.closest('a[href]')) return;")).toBeLessThan(central.indexOf('const b = botonSiguiente(t);'));
+    expect(central.indexOf("if (t.closest('a[href]')) return;")).toBeLessThan(central.indexOf('const b = botonSiguiente();'));
     const guia = leer('guiaLectura.ts');
     expect(NARRAR_NIEBLA).toBe('stl-narrar-niebla');
     expect(guia).toContain(`document.addEventListener('${NARRAR_NIEBLA}', () => {\n    if (activa() && !reproduciendo) reproducir(true);`);

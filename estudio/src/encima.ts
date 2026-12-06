@@ -47,6 +47,13 @@ function ubicar() {
 }
 
 /**
+ * El diálogo modal de arriba ahora (el último que se abrió y sigue abierto), o null sin ninguno: la ventana activa del
+ * botón central, esté donde esté el cursor (siguiente.ts › ventanaActivaDelCentral; nota nmxc5s3v4tit).
+ */
+export const dialogoDeArriba = (): HTMLDialogElement | null =>
+  typeof document === 'undefined' ? null : modalDeArriba(null, document.querySelectorAll('dialog'), abiertos);
+
+/**
  * Mira cuándo se abre o se cierra cada diálogo (su atributo open, para saber cuál quedó arriba) y lo que entra o sale de
  * la página (un diálogo que se quita sin cerrarse se llevaría al director consigo). Fuera del navegador, nada.
  */
