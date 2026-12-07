@@ -157,6 +157,16 @@ describe('las notas y la orden para publicar', () => {
     expect(conCambios.split(/\s+/).length).toBeLessThan(650);
   });
 
+  it('las de la 0.1.8 traen sus cambios en los dos idiomas y no nombran «Auto-run», que se queda en la copia de desarrollo (nmxcmtpgutit)', () => {
+    const notas = notasDeLaVersion('0.1.8');
+    const [ingles, espanol] = notas.split('\n---\n');
+    for (const x of CAMBIOS['0.1.8'].en) expect(ingles).toContain(`- ${x}`);
+    for (const x of CAMBIOS['0.1.8'].es) expect(espanol).toContain(`- ${x}`);
+    expect(CAMBIOS['0.1.8'].en).toHaveLength(CAMBIOS['0.1.8'].es.length);
+    expect(notas).not.toMatch(/auto-?run|autotest|ejecución automática/i);
+    expect(notas.split(/\s+/).length).toBeLessThan(650);
+  });
+
   it('la orden va marcada «Latest» (la versión de lanzamiento: releases/latest de los README no ve las «Pre-release»), de ese commit, y armar no publica nada', () => {
     const orden = ordenDePublicar('0.1.0', 'abc123', 'z.zip', 'n.md');
     expect(orden.slice(0, 4)).toEqual(['release', 'create', 'v0.1.0', 'z.zip']);

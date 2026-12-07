@@ -114,6 +114,24 @@ export function comprobarZip(zip: Buffer, version: string): string[] {
  * traen la lista.
  */
 export const CAMBIOS: Record<string, { en: string[]; es: string[] }> = {
+  '0.1.8': {
+    en: [
+      'Each project in its own language: «ES · EN» changes only the project you have open, and opening another project switches the interface to its language.',
+      'The middle button narrates, stops or presses what comes next with the cursor anywhere on the page.',
+      'With no mission open, the proposals that wait for you show in «Today» as a card.',
+      'Nothing is sent while a field is recording: a form waits until its recording is transcribed.',
+      'A new document of the director is named in the language of the interface, and a review does not close with comments the Studio cannot show.',
+      'Fixes: Kokoro voices that failed to open, the recorder with the microphone muted, and the way back after answering a proposal.',
+    ],
+    es: [
+      'Cada proyecto en su idioma: «ES · EN» cambia solo el proyecto que tienes abierto, y abrir otro proyecto pone la interfaz en el suyo.',
+      'El botón central narra, detiene u oprime lo que sigue con el cursor en cualquier parte de la página.',
+      'Sin una misión abierta, las propuestas que te esperan salen en «Hoy» como una tarjeta.',
+      'Nada se envía mientras un campo graba: un formulario espera a que su grabación se transcriba.',
+      'Un documento nuevo del director se nombra en el idioma de la interfaz, y una revisión no cierra con comentarios que el Studio no puede mostrar.',
+      'Arreglos: voces de Kokoro que no abrían, la grabadora con el micrófono silenciado y la vuelta después de responder una propuesta.',
+    ],
+  },
   '0.1.7': {
     en: [
       'A new project opens in focus mode with the fog and the narrator on, and a welcome, shown once, teaches them.',
