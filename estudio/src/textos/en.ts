@@ -2528,6 +2528,7 @@ export const en: Record<keyof typeof es, Texto> = {
   'servidor.api.corridaNoEsta': 'That command is no longer in this Studio: it ended earlier, or the Studio restarted.',
   'servidor.api.auto.sinGuion': 'That step has no «Auto-run» actions to play.',
   'servidor.api.auto.ocupado': '«Auto-run» is already playing another step: wait until it ends.',
+  'servidor.api.auto.soloDesarrollo': '«Auto-run» is not part of this version of the Studio yet.',
   'servidor.api.atajo.sinAtajo': 'That step no longer has a shortcut into the project\'s app.',
   'servidor.api.atajo.noLocal': 'The Studio only opens shortcuts to an address on this computer, and this one is not.',
   'servidor.api.atajo.deAfuera': 'A shortcut only opens from this same computer.',

@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { navegadorDeAqui } from '../../tools/director/reproducirQa.ts';
 import { carpetaDeCorrida, leerAuto } from '../../src/director/corridasDeAuto.ts';
 import { AutoRun, type VistaDeAuto } from './autoRun.ts';
+import { autoRunEnEstaCopia } from '../../src/director/autoQa.ts';
 
 const navegador = navegadorDeAqui();
 const carpeta = mkdtempSync(join(tmpdir(), 'stl-auto-servidor-'));
@@ -48,6 +49,39 @@ const terminada = async (a: AutoRun) => {
   }
   throw new Error('no terminó');
 };
+
+describe('«Auto-run», solo en la copia de desarrollo (nmxcmtpgutit, nmxcm1aretit)', () => {
+  const api = readFileSync(join(import.meta.dirname, 'api.ts'), 'utf8');
+  const tramo = (desde: string, hasta: string) => api.slice(api.indexOf(desde), api.indexOf(hasta, api.indexOf(desde)));
+  it('fuera de ella no existe; en ella, sí', () => {
+    expect(autoRunEnEstaCopia(undefined)).toBe(false);
+    expect(autoRunEnEstaCopia(false)).toBe(false);
+    expect(autoRunEnEstaCopia(true)).toBe(true);
+  });
+  it('sus dos rutas rehúsan antes de hacer nada, y la pestaña de QA no recibe el guion', () => {
+    const rehusa = "if (!autoRunEnEstaCopia((await leerLocal(raiz)).copiaDeDesarrollo)) return responder(res, 403, { error: t('servidor.api.auto.soloDesarrollo') });";
+    const veredicto = tramo("if (ruta === '/auto/veredicto'", "if (ruta === '/auto' &&");
+    expect(veredicto.indexOf(rehusa)).toBeGreaterThan(0);
+    expect(veredicto.indexOf(rehusa)).toBeLessThan(veredicto.indexOf('leerPlan('));
+    const correr = tramo("if (ruta === '/auto' &&", "if (ruta === '/qa/nota'");
+    expect(correr.indexOf(rehusa)).toBeGreaterThan(0);
+    expect(correr.indexOf(rehusa)).toBeLessThan(correr.indexOf('autoRun.'));
+    expect(api).toContain('const autoRunAqui = autoRunEnEstaCopia((await leerLocal(raiz)).copiaDeDesarrollo);');
+    expect(api).toContain('...(autoRunAqui && p && typeof p !== \'string\' && p.auto && !problemaDelGuion(');
+  });
+  it('la página sabe si existe, y sin él no pinta la línea del veredicto bajo un paso', () => {
+    expect(api).toContain('autoRun: autoRunEnEstaCopia((await leerLocal(raiz)).copiaDeDesarrollo),');
+    const app = readFileSync(join(import.meta.dirname, '..', 'src', 'app.ts'), 'utf8');
+    expect(app).toContain("${d.autoRun === true && typeof p !== 'string' && p.auto && !hechos.has(i) ? lugarDelVeredicto(");
+    expect(app.match(/lugarDelVeredicto\(m, i/g)).toHaveLength(1);
+  });
+  it('la bandeja no pide guiones ni lista corridas fuera de ella', () => {
+    const bandeja = readFileSync(join(import.meta.dirname, '..', '..', 'tools', 'director', 'bandeja.ts'), 'utf8');
+    expect(bandeja).toContain('const autoRun = autoRunEnEstaCopia((await leerLocal(raiz)).copiaDeDesarrollo);');
+    expect(bandeja).toContain('lineaDePestanaQa(pestanaQaDelProyecto(plan), autoRun)');
+    expect(bandeja).toContain('if (autoRun) for (const l of autoEnLaBandeja(');
+  });
+});
 
 describe('los candados de «Auto-run»', () => {
   it('una petición de afuera, un paso sin atajo o sin guion que valga, o la puerta apagada, no corren', () => {

@@ -13,6 +13,13 @@
 import { esDireccionLocal, problemaDelAtajo, type AtajoDelPaso } from './atajo.ts';
 import { esPaginaPublicada, type PaginaDelGuion } from './paginasPublicadas.ts';
 
+/**
+ * «Auto-run», solo en la copia de desarrollo (decisión nmxcmtpgutit y comentario nmxcm1aretit, 7 de diciembre de 2026: se
+ * publica la 0.1.8 sin él hasta probarlo en otros proyectos). Fuera de ella no hay botón ni línea de veredicto, sus rutas
+ * rehúsan y la bandeja no pide guiones; en ella, todo sigue como antes. Puro.
+ */
+export const autoRunEnEstaCopia = (copiaDeDesarrollo: boolean | undefined): boolean => copiaDeDesarrollo === true;
+
 /** Lo que se oprime o se llena, como se ve en pantalla. `numero`: cuál, si hay varios con el mismo nombre (desde 1). */
 export interface ObjetivoQa {
   que: 'boton' | 'enlace' | 'campo' | 'texto';

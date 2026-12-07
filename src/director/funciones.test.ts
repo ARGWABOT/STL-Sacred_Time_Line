@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { validarPlan, type Plan } from './director.ts';
-import { atajosSinPestanaQa, avisosDePasosALocal, FUNCIONES_DEL_STUDIO, funcionesSinAdoptar, LINEA_PESTANA_QA, lineasDeFuncionesSinAdoptar, pasoALocalSinAtajo, pestanaQaDelProyecto } from './funciones.ts';
+import { atajosSinPestanaQa, avisosDePasosALocal, FUNCIONES_DEL_STUDIO, funcionesSinAdoptar, LINEA_AUTO_RUN, LINEA_PESTANA_QA, lineaDePestanaQa, lineasDeFuncionesSinAdoptar, pasoALocalSinAtajo, pestanaQaDelProyecto } from './funciones.ts';
 import { procedimientosDeLaRevision } from './procedimientos.ts';
 import { aplicarParche } from './parche.ts';
 
@@ -68,7 +68,14 @@ describe('las funciones del Studio que cada proyecto adopta (nmwjn980ctit)', () 
     // La bandeja se lo dice al director, en una línea por estado
     expect(Object.keys(LINEA_PESTANA_QA).sort()).toEqual(['no', 'si', 'sin_saber']);
     expect(LINEA_PESTANA_QA.no).toMatch(/Never write a step with an `atajo`/);
-    expect(readFileSync(join(raiz, 'tools', 'director', 'bandeja.ts'), 'utf8')).toContain('LINEA_PESTANA_QA[pestanaQaDelProyecto(plan)');
+    expect(readFileSync(join(raiz, 'tools', 'director', 'bandeja.ts'), 'utf8')).toContain('lineaDePestanaQa(pestanaQaDelProyecto(plan)');
+    // Los guiones de «Auto-run», solo en la copia de desarrollo (nmxcmtpgutit): fuera de ella la bandeja no los pide
+    expect(lineaDePestanaQa('si', false)).toBe(LINEA_PESTANA_QA.si);
+    expect(lineaDePestanaQa('si', false)).not.toMatch(/Auto-run|`auto`/);
+    expect(lineaDePestanaQa('si', true)).toBe(`${LINEA_PESTANA_QA.si} ${LINEA_AUTO_RUN}`);
+    expect(lineaDePestanaQa('si', true)).toContain('«Auto-run» plays');
+    expect(lineaDePestanaQa('no', true)).toBe(LINEA_PESTANA_QA.no);
+    expect(lineaDePestanaQa('sin_saber', true)).toBe(LINEA_PESTANA_QA.sin_saber);
   });
 
   it('el director no puede escribir un atajo a la pestaña de QA en un proyecto sin ella (nmwpouy68tit)', () => {

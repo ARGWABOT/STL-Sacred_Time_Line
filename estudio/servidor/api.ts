@@ -28,7 +28,7 @@ import { candadosDelAtajo, direccionDeLaPuerta, esDispositivoQa, esPeticionLocal
 import { leerAuto, veredictoDelPaso } from '../../src/director/corridasDeAuto.ts';
 import { cabecerasDePublicada, cabecerasEnLocal, respondeEnLocal } from './acceso.ts';
 import { AutoRun } from './autoRun.ts';
-import { problemaDelGuion } from '../../src/director/autoQa.ts';
+import { autoRunEnEstaCopia, problemaDelGuion } from '../../src/director/autoQa.ts';
 import { esPaginaPublicada, paginaDelGuion } from '../../src/director/paginasPublicadas.ts';
 import { dialogoDeCarpeta } from './dialogoCarpeta.ts';
 import { correccionDeParte } from '../../src/director/dosIdiomas.ts';
@@ -1782,6 +1782,8 @@ export function servidorDirector(): Plugin {
               // La medición del núcleo con casos fijos (pr_nucleo_medido): la de ahora o la última, y lo que costaría otra,
               // por lo que costaron las revisiones si aún no hay una terminada
               // Solo en la copia de quien desarrolla el Studio (pd_medicion_solo_desarrollo): sin la marca, la página no recibe nada
+              // «Auto-run» y la línea de su veredicto bajo un paso, solo en la copia de desarrollo (nmxcmtpgutit)
+              autoRun: autoRunEnEstaCopia((await leerLocal(raiz)).copiaDeDesarrollo),
               medicion: (await leerLocal(raiz)).copiaDeDesarrollo ? estadoDeMedicion(raiz, consumo.filter((c) => c.tipo === 'revision').map(tokensDe), consumo.filter((c) => c.tipo !== 'revision').map(tokensDe)) : null,
               // Lo que va haciendo el director que lanzó el Studio, mientras revisa: la conversación entre tu computador y el
               // modelo, con quién espera a quién y cuánto tardó cada uno (notas de voz del titular nmvx09it7tit y nmvx0q10ctit)
@@ -2729,6 +2731,7 @@ export function servidorDirector(): Plugin {
             // y la vista de dispositivo en que abre, si el paso la dice en su atajo o en su botón a la página pública
             // (pd_qa_vista_dispositivo, nmwppzjq0tit): sale del plan, nunca de la petición
             const dispositivoDelPaso = p && typeof p !== 'string' ? (p.atajo?.dispositivo ?? p.ir?.dispositivo) : undefined;
+            const autoRunAqui = autoRunEnEstaCopia((await leerLocal(raiz)).copiaDeDesarrollo);
             const directorQa = (): DirectorQa => ({
               proyecto: id, mision: m!.id, paso: Number(q.get('paso')),
               textos: {
@@ -2739,8 +2742,8 @@ export function servidorDirector(): Plugin {
                 auto: t('qa.auto'), autoAyuda: t('qa.auto.ayuda'), autoCerrar: t('qa.auto.cerrar'),
               },
               ...(esDispositivoQa(dispositivoDelPaso) ? { dispositivo: dispositivoDelPaso } : {}),
-              // «Auto-run», solo con un guion que valga (pd_auto_qa)
-              ...(p && typeof p !== 'string' && p.auto && !problemaDelGuion(p.auto, p.atajo, paginaDelGuion(p, planQa.paginasPublicadas)) ? { auto: p.auto } : {}),
+              // «Auto-run», solo con un guion que valga (pd_auto_qa) y solo en la copia de desarrollo (nmxcmtpgutit)
+              ...(autoRunAqui && p && typeof p !== 'string' && p.auto && !problemaDelGuion(p.auto, p.atajo, paginaDelGuion(p, planQa.paginasPublicadas)) ? { auto: p.auto } : {}),
               // El botón espera también a que la aplicación local responda (nmx3p7n8btit)
               ...(atajo ? { local: true } : {}),
             });
@@ -2784,6 +2787,8 @@ export function servidorDirector(): Plugin {
           // El veredicto de la última corrida de un paso del proyecto activo (pd_auto_hazlo_tu): la línea que lo dice bajo el paso.
           // Solo para este computador, y solo si la corrida es del guion que el paso tiene hoy en el plan
           if (ruta === '/auto/veredicto' && req.method === 'GET') {
+            // Solo en la copia de desarrollo (nmxcmtpgutit): fuera de ella, «Auto-run» no existe
+            if (!autoRunEnEstaCopia((await leerLocal(raiz)).copiaDeDesarrollo)) return responder(res, 403, { error: t('servidor.api.auto.soloDesarrollo') });
             if (!esPeticionLocal(req.socket.remoteAddress)) return responder(res, 403, { error: t('servidor.api.atajo.deAfuera') });
             const q = new URL(req.url ?? '', 'http://localhost').searchParams;
             const mision = q.get('mision') ?? '';
@@ -2795,6 +2800,7 @@ export function servidorDirector(): Plugin {
           // «Auto-run» (pd_auto_qa, trozo 4; autoRun.ts): corre el guion del paso de una misión abierta (POST) o da lo que se ve
           // de esa corrida (GET). El guion y la dirección salen del plan, nunca de la petición, con los candados de «/atajo».
           if (ruta === '/auto' && (req.method === 'POST' || req.method === 'GET')) {
+            if (!autoRunEnEstaCopia((await leerLocal(raiz)).copiaDeDesarrollo)) return responder(res, 403, { error: t('servidor.api.auto.soloDesarrollo') });
             const cuerpo = req.method === 'POST' ? await leerCuerpo(req) : null;
             const q = new URL(req.url ?? '', 'http://localhost').searchParams;
             const de = { proyecto: cuerpo ? id : (q.get('proyecto') ?? id), mision: String(cuerpo ? (cuerpo.mision ?? '') : (q.get('mision') ?? '')), paso: Number(cuerpo ? cuerpo.paso : q.get('paso')) };

@@ -2527,6 +2527,7 @@ export const es = {
   'servidor.api.corridaNoEsta': 'Esa orden ya no está en este Studio: terminó antes de que se apagara, o el Studio se reinició.',
   'servidor.api.auto.sinGuion': 'Ese paso no tiene acciones de «Auto-run» que correr.',
   'servidor.api.auto.ocupado': '«Auto-run» ya está corriendo otro paso: espera a que termine.',
+  'servidor.api.auto.soloDesarrollo': '«Auto-run» todavía no es parte de esta versión del Studio.',
   'servidor.api.atajo.sinAtajo': 'Ese paso ya no tiene un atajo a la aplicación del proyecto.',
   'servidor.api.atajo.noLocal': 'El Studio solo abre atajos a una dirección de este computador, y esta no lo es.',
   'servidor.api.atajo.deAfuera': 'Un atajo solo se abre desde este mismo computador.',

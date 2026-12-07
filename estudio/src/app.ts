@@ -345,6 +345,8 @@ interface Datos {
   idioma?: Idioma | null;
   /** La medición del núcleo con casos fijos (estudio/servidor/medidor.ts › estadoDeMedicion): la de ahora o la última, y lo que costaría otra. */
   medicion?: EstadoMedicion;
+  /** Si «Auto-run» existe en este computador: solo en la copia de desarrollo (nmxcmtpgutit); sin él, ni la línea de su veredicto. */
+  autoRun?: boolean;
   /** La medida del criterio del director en este proyecto, por revisión (pr_criterio_director, punto 3). */
   medidaDelDirector?: MedidaDeRevision[];
   /** Lo que este computador hace con el modelo de voz (null: sin la transcripción instalada). */
@@ -4314,7 +4316,7 @@ function listaDePasos(m: Mision, conCasillas: boolean, indices: number[], centra
     detalle: typeof p !== 'string' ? p.detalle : undefined,
     desmarcar: conCasillas && hechos.has(i) && d.identidad.rol === m.para ? `<button type="button" class="enlace desmarcar-paso" data-desmarcar-paso="${esc(m.id)}|${i}" title="${esc(tx('paso.desmarcarTitulo'))}">${tx('paso.desmarcar')}</button>` : '',
     comentar: conCasillas ? `<button type="button" class="comentar-paso" data-comentar="mision|${esc(m.id)}|${seccionPaso(i)}" title="${esc(tx('paso.comentarTitulo'))}">✉</button>` : '',
-  })}${typeof p !== 'string' && p.atajo && !hechos.has(i) ? atajoPaso(m, i, p.atajo) : ''}${typeof p !== 'string' && p.auto && !hechos.has(i) ? lugarDelVeredicto(m, i, p.auto) : ''}${typeof p !== 'string' && p.terminal ? ordenPaso(m, i, p, conCasillas && !hechos.has(i)) : ''}${typeof p !== 'string' && p.copiar ? textoParaCopiar(p.copiar) : ''}${typeof p !== 'string' && p.opciones?.length && !opcionesQueSobranEnLaOrden(p) ? opcionesPaso(m, i, p.opciones, hechos.has(i), p.esperar, destinoDelPaso(p, m), p.varias === true) : ''}${typeof p !== 'string' ? quienLoHace(m, i, p, hechos.has(i)) : ''}${conCasillas ? `<div class="pie-paso">${comprobarPaso(m, i, p, hechos.has(i))}${hechos.has(i) ? '' : aclararPaso(m, i)}${marcaPaso(m, i, p, hechos.has(i), i === central)}</div>` : ''}</li>`).join('')}</ol>`;
+  })}${typeof p !== 'string' && p.atajo && !hechos.has(i) ? atajoPaso(m, i, p.atajo) : ''}${d.autoRun === true && typeof p !== 'string' && p.auto && !hechos.has(i) ? lugarDelVeredicto(m, i, p.auto) : ''}${typeof p !== 'string' && p.terminal ? ordenPaso(m, i, p, conCasillas && !hechos.has(i)) : ''}${typeof p !== 'string' && p.copiar ? textoParaCopiar(p.copiar) : ''}${typeof p !== 'string' && p.opciones?.length && !opcionesQueSobranEnLaOrden(p) ? opcionesPaso(m, i, p.opciones, hechos.has(i), p.esperar, destinoDelPaso(p, m), p.varias === true) : ''}${typeof p !== 'string' ? quienLoHace(m, i, p, hechos.has(i)) : ''}${conCasillas ? `<div class="pie-paso">${comprobarPaso(m, i, p, hechos.has(i))}${hechos.has(i) ? '' : aclararPaso(m, i)}${marcaPaso(m, i, p, hechos.has(i), i === central)}</div>` : ''}</li>`).join('')}</ol>`;
 }
 
 /**

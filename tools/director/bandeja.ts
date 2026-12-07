@@ -158,7 +158,8 @@ import { PROPUESTA_VERIFICAR_MEMORIA } from '../../src/director/memoriaDelProyec
 import { metaCambiada, PROCEDIMIENTOS, procedimientosDeLaRevision } from '../../src/director/procedimientos.ts';
 import { conSuMeta, esMantenimiento, PUBLICAR_EN_URGENCIA, sinSuMeta, tieneRuta } from '../../src/director/director.ts';
 import { debePasarALinea, metaFueraDeLasFases, planEnLinea } from '../../src/director/linea.ts';
-import { avisosDePasosALocal, funcionesSinAdoptar, LINEA_PESTANA_QA, lineasDeFuncionesSinAdoptar, pestanaQaDelProyecto } from '../../src/director/funciones.ts';
+import { avisosDePasosALocal, funcionesSinAdoptar, lineaDePestanaQa, lineasDeFuncionesSinAdoptar, pestanaQaDelProyecto } from '../../src/director/funciones.ts';
+import { autoRunEnEstaCopia } from '../../src/director/autoQa.ts';
 import { configuracionPorCerrar, configuracionQueFalta, lineasDeConfiguracion, type EstadoDeConfiguracion } from '../../src/director/configuracionPrimero.ts';
 import { firmaDeEstaCopia, FORMATO_LOG, sinFirmaPorAtender, type Firma } from '../firma.ts';
 import { dejarRespaldo, RAMA_RESPALDO } from '../../src/director/semilla.ts';
@@ -1312,7 +1313,9 @@ const comoClave = (r: string) => r.replace(/\\/g, '/').replace(/\/+$/, '').toLow
 if (repo && comoClave(repo.ruta) === comoClave(raiz)) linea(`- IT IS THE STUDIO ITSELF: read ${PROCEDIMIENTOS.studio.archivo} (what belongs to the director in its folder; the product's work, only approved, in «STL: …» commits; its fronts never include proyectos/).`);
 linea(`- Type: ${proyecto.tipo === 'nuevo' ? 'NEW (it is planned from what the owner tells)' : 'EXISTING (it is diagnosed from the repository)'}`);
 // Si tiene pestaña de QA, desde el proyecto mismo (pd_pestana_qa, cuarto tramo; nmwpou0wptit, nmwpouy68tit)
-linea(`- ${LINEA_PESTANA_QA[pestanaQaDelProyecto(plan)]}`);
+// …y los guiones de «Auto-run», solo en la copia de desarrollo (nmxcmtpgutit)
+const autoRun = autoRunEnEstaCopia((await leerLocal(raiz)).copiaDeDesarrollo);
+linea(`- ${lineaDePestanaQa(pestanaQaDelProyecto(plan), autoRun)}`);
 // En marcha, lo que el titular contó de su proyecto ya está en la ruta: su texto, en proyecto.json (decisión nmvxwv1zytit)
 const enMarcha = etapa === 'en_marcha';
 if (!enMarcha) {
@@ -1494,7 +1497,7 @@ for (const m of entregas) {
   // Cómo terminó cada orden que corrió desde sus pasos, y si el paso se marcó solo (pd_salida_guardada)
   for (const l of corridasEnLaBandeja(leerCorridas(raiz, id), m.id, { hechos: pasosMarcadosHoy(m, plan, estado), solos: estado.pasos?.[m.id]?.solos })) linea(l);
   // Las capturas de sus guiones de «Auto-run», para compararlas (pd_auto_qa, trozo 5)
-  for (const l of autoEnLaBandeja(leerAuto(raiz, id), m, (c, archivo) => join(carpetaDeCorrida(raiz, c.proyecto, c.id), archivo))) linea(l);
+  if (autoRun) for (const l of autoEnLaBandeja(leerAuto(raiz, id), m, (c, archivo) => join(carpetaDeCorrida(raiz, c.proyecto, c.id), archivo))) linea(l);
   avisarPorComprobar(m);
 }
 if (entregadasDespues) linea(`\n(${entregadasDespues === 1 ? 'One mission was' : `${entregadasDespues} missions were`} delivered after this review started: ${entregadasDespues === 1 ? 'it waits' : 'they wait'} for the next one. Do not review ${entregadasDespues === 1 ? 'it' : 'them'} now.)`);

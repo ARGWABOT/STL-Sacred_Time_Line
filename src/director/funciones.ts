@@ -95,10 +95,18 @@ export function pestanaQaDelProyecto(plan: Pick<Plan, 'misiones'> & { funciones?
 
 /** Lo que la bandeja le dice al director de la pestaña de QA del proyecto, antes de escribir misiones. */
 export const LINEA_PESTANA_QA: Record<PestanaQa, string> = {
-  si: 'QA tab: yes. A step that sends the person to look at the app carries its `atajo` (or a link to one of its published pages, `paginasPublicadas`), and it opens in the project\'s QA tab with the floating director and its photo note. A step with its `atajo`, or whose button opens a published page, whose check can be done by pressing, typing and looking also carries its script (`auto`), which «Auto-run» plays (plan-formats.md › «The script of a step»).',
+  si: 'QA tab: yes. A step that sends the person to look at the app carries its `atajo` (or a link to one of its published pages, `paginasPublicadas`), and it opens in the project\'s QA tab with the floating director and its photo note.',
   no: 'QA tab: no (`funciones.puerta_local` is `no_aplica`), and «Project» says so once. Never write a step with an `atajo`: its missions are checked in its own files and commands (validarPlan refuses one).',
   sin_saber: 'QA tab: not known yet. It comes with the local door (diagnosis.md › «The local door»), once `funciones.puerta_local` says `adoptada`.',
 };
+
+/** Lo que pide de los guiones de «Auto-run»: solo en la copia de desarrollo (autoQa.ts › autoRunEnEstaCopia, nmxcmtpgutit). */
+export const LINEA_AUTO_RUN = 'A step with its `atajo`, or whose button opens a published page, whose check can be done by pressing, typing and looking also carries its script (`auto`), which «Auto-run» plays (plan-formats.md › «The script of a step»).';
+
+/** La línea de la pestaña de QA en la bandeja; con «Auto-run» (la copia de desarrollo), también lo que pide de sus guiones. Pura. */
+export function lineaDePestanaQa(estado: PestanaQa, autoRun: boolean): string {
+  return estado === 'si' && autoRun ? `${LINEA_PESTANA_QA.si} ${LINEA_AUTO_RUN}` : LINEA_PESTANA_QA[estado];
+}
 
 /**
  * Los pasos de las misiones no aprobadas que traen un atajo a la pestaña de QA en un proyecto sin ella (nmwpouy68tit: «el
